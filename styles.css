@@ -45,7 +45,7 @@
 }
 
 html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto; /* script.js animates the menu links */
     background-color: var(--ds-bg-base);
     color: var(--ds-text-primary);
 }
@@ -1195,3 +1195,12 @@ footer {
         padding: 1rem 0.5rem;
     }
 }
+
+/* Videos section and hero buttons */
+.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
+.hero-actions .btn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.video-card { margin-top: 2rem; border: 1px solid var(--ds-border-light); border-radius: 14px; overflow: hidden; background: var(--ds-bg-card); }
+.video-thumb img { display: block; width: 100%; height: auto; }
+.video-body { padding: 1.75rem; }
+.video-body h3 { font-size: 1.25rem; line-height: 1.35; margin-bottom: 0.75rem; }
+.video-body p { color: var(--ds-text-secondary); margin-bottom: 1.25rem; }

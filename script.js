@@ -264,20 +264,27 @@
     const navToggle = document.getElementById('nav-toggle');
     const mobileMenu = document.getElementById('mobile-menu');
 
+    let menuOpenedAt = 0;
     window.addEventListener('scroll', () => {
         if (window.scrollY > 40) {
             nav.classList.add('scrolled');
         } else {
             nav.classList.remove('scrolled');
         }
+        // Scrolling the page closes the open menu instead of being blocked by it
+        if (mobileMenu.classList.contains('open') && Math.abs(window.scrollY - menuOpenedAt) > 30) {
+            mobileMenu.classList.remove('open');
+            navToggle.classList.remove('active');
+            navToggle.setAttribute('aria-expanded', 'false');
+        }
     }, { passive: true });
 
     navToggle.addEventListener('click', () => {
         const isOpen = mobileMenu.classList.contains('open');
+        menuOpenedAt = window.scrollY;
         mobileMenu.classList.toggle('open');
         navToggle.classList.toggle('active');
         navToggle.setAttribute('aria-expanded', !isOpen);
-        document.body.style.overflow = isOpen ? '' : 'hidden';
     });
 
     mobileMenu.querySelectorAll('a').forEach(link => {
@@ -285,7 +292,6 @@
             mobileMenu.classList.remove('open');
             navToggle.classList.remove('active');
             navToggle.setAttribute('aria-expanded', 'false');
-            document.body.style.overflow = '';
         });
     });
 
