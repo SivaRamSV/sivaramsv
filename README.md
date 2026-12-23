@@ -1,9 +1,11 @@
-# Sivaram SV
+# Hi, I'm Sivaram SV
 
-Computer Science Engineer · Staff SWE at Palo Alto Networks
+Software engineer with 7+ years of experience, building platforms, infrastructure and AI agents.
 
-Hi! I'm a computer science engineer with 7+ years of experience designing real-time streaming architectures, platform tooling, and applied AI systems.
+I started out building infrastructure automation frameworks and data pipelines, then moved on to internal platforms. Today, most of my work is with generative AI.
 
-Always curious about the frontiers of software engineering, mental models for AI, and tools for thought.
+Outside work, I experiment with AI agents and explain AI in simple Tamil on YouTube, with working demos.
 
-[Website](https://sivaramsv.github.io/) · [LinkedIn](https://www.linkedin.com/in/sivaramsv) · [Substack](https://sivaramsv.substack.com/)
+🌐 **[sivaramsv.com](https://sivaramsv.com)**
+
+[YouTube](https://www.youtube.com/@imsivaramsv) · [LinkedIn](https://www.linkedin.com/in/sivaramsv) · [Substack](https://sivaramsv.substack.com/) · [Email](mailto:iamsivaramsv@gmail.com)
