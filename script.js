@@ -369,3 +369,10 @@
 
     sections.forEach(sec => activeObserver.observe(sec));
 })();
+
+// Years of experience, counted from May 2019, so it updates by itself every May
+(function () {
+    const now = new Date();
+    const years = now.getFullYear() - 2019 - (now.getMonth() < 4 ? 1 : 0);
+    document.querySelectorAll('.years-exp').forEach(el => { el.textContent = years; });
+})();

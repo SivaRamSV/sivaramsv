@@ -570,7 +570,7 @@ nav.scrolled {
 
 .about-stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
     margin-top: 0.5rem;
 }
@@ -1138,7 +1138,7 @@ footer {
     }
 
     .about-stats {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
     }
 
     .timeline-item {
@@ -1208,3 +1208,6 @@ footer {
 .video-grid .video-card { margin-top: 0; }
 .video-grid .video-body { padding: 1.25rem; }
 .video-grid .video-body h3 { font-size: 1.05rem; }
+
+/* title-only cards */
+#services .service-card h3 { margin-bottom: 0; }
