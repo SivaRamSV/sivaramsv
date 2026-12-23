@@ -985,7 +985,7 @@ nav.scrolled {
 
 .contact-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
 }
 
@@ -1204,3 +1204,7 @@ footer {
 .video-body { padding: 1.75rem; }
 .video-body h3 { font-size: 1.25rem; line-height: 1.35; margin-bottom: 0.75rem; }
 .video-body p { color: var(--ds-text-secondary); margin-bottom: 1.25rem; }
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+.video-grid .video-card { margin-top: 0; }
+.video-grid .video-body { padding: 1.25rem; }
+.video-grid .video-body h3 { font-size: 1.05rem; }

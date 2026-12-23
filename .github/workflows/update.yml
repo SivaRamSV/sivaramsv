@@ -1,0 +1,31 @@
+name: Update videos and articles
+
+on:
+  schedule:
+    - cron: "20 1,13 * * *"   # about 6:50 AM and 6:50 PM in India
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: update-site
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 update.py
+      - name: Save and publish if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet index.html && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update videos and articles" index.html
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
