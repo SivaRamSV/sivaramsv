@@ -465,6 +465,8 @@
     map.update(built.spawn, Math.atan2(built.spawnDir.x, built.spawnDir.z));   // draw it once straight away
     let playing = false;
     $('go').disabled = false; status('Explore from the town gate');
+    if (T.auth && T.auth.enabled) { $('signinBox').style.display = 'block'; T.auth.render($('signinSlot')); }
+    window.addEventListener('town-signed-in', e => { const n = e.detail && e.detail.name; if (n && !$('visitorName').value.trim()) $('visitorName').value = n.slice(0, 24); if (n && playing && visitor.name === 'Visitor') visitor.name = n.slice(0, 24); });
     $('go').onclick = () => { visitor.name = ($('visitorName').value.trim() || 'Visitor').slice(0, 24); $('start').style.display = 'none'; playing = true; canvas.focus(); $('minimap').style.display = 'block'; $('mapkeys').style.display = 'block'; $('keys').style.display = 'flex';
       $('menuhint').onclick = () => guide.toggle(); guide.open(); };
     $('resetView').onclick = () => { resetView(); canvas.focus(); };

@@ -5,7 +5,7 @@
   const BRAIN = window.TOWN_BRAIN || 'http://127.0.0.1:8765';   // config.js sets the hosted brain; locally it's this machine
   // private test: the secret link (?key=...) unlocks talking; kept for this browser tab only
   const KEY = (() => { try { const k = new URLSearchParams(location.search).get('key'); if (k) sessionStorage.setItem('townKey', k); return k || sessionStorage.getItem('townKey') || ''; } catch (e) { return ''; } })();
-  const JSON_HEADERS = { 'Content-Type': 'application/json', ...(KEY ? { 'x-town-key': KEY } : {}) };
+  const headers = () => ({ 'Content-Type': 'application/json', ...(KEY ? { 'x-town-key': KEY } : {}), ...(T.auth ? T.auth.header() : {}) });
   const $ = id => document.getElementById(id);
 
   const PEOPLE = {
@@ -37,7 +37,7 @@
     }
     async phoneSend(text) {
       try {
-        const r = await fetch(`${BRAIN}/phone`, { method: 'POST', headers: JSON_HEADERS,
+        const r = await fetch(`${BRAIN}/phone`, { method: 'POST', headers: headers(),
           body: JSON.stringify({ visitor_id: this.visitor.id, name: this.visitor.name, text }) });
         return r.ok ? await r.json() : null;
       } catch (e) { return null; }
@@ -100,7 +100,7 @@
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       if (this.naturalVoices !== false) {
         try {
-          const r = await fetch(BRAIN + '/speak', { method: 'POST', headers: JSON_HEADERS,
+          const r = await fetch(BRAIN + '/speak', { method: 'POST', headers: headers(),
             body: JSON.stringify({ visitor_id: this.visitor.id, name: this.visitor.name, who, text }) });
           if (r.ok) {
             const d = await r.json();
@@ -160,9 +160,22 @@
       $('chatLog').appendChild(thinking);
       try {
         const r = await fetch(BRAIN + P.path, {
-          method: 'POST', headers: JSON_HEADERS,
+          method: 'POST', headers: headers(),
           body: JSON.stringify({ visitor_id: this.visitor.id, name: this.visitor.name, text, where: this.where, who: this.who }),
         });
+        if (r.status === 401 || r.status === 403) {   // not signed in, or a private test: say so, and offer Google sign-in
+          const info = await r.json().catch(() => ({}));
+          thinking.remove();
+          this.line(P.name, info.reply || 'Please sign in to talk.', 'note');
+          if (r.status === 401 && T.auth && T.auth.enabled) {
+            const slot = document.createElement('div'); slot.className = 'signin-slot'; slot.style.margin = '6px 0 10px';
+            $('chatLog').appendChild(slot); T.auth.render(slot); T.auth.prompt();
+            const again = () => { window.removeEventListener('town-signed-in', again); this.line('·', 'Signed in. Say it again and ' + P.name + ' will answer.', 'note'); };
+            window.addEventListener('town-signed-in', again);
+          }
+          this.busy = false; $('chatSend').disabled = false;
+          return;
+        }
         if (!r.ok) throw new Error('brain said ' + r.status);
         const data = await r.json();
         thinking.remove();
@@ -177,7 +190,8 @@
       } catch (e) {
         thinking.remove();
         this.line(P.name,
-          "(I can't think right now: the town's brain isn't running on this computer. Double-click brain/start-brain.command in the our-town folder, then try again.)", 'note');
+          window.TOWN_BRAIN ? "(I can't think right now. The town's brain isn't answering; please try again in a moment.)"
+            : "(I can't think right now: the town's brain isn't running on this computer. Double-click brain/start-brain.command in the our-town folder, then try again.)", 'note');
       }
       this.busy = false; $('chatSend').disabled = false; $('chatInput').focus();
     }

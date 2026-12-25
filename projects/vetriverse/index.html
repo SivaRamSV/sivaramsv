@@ -140,6 +140,7 @@
   <p>A Kanyakumari-district town: a busy bazaar street, the bus stand, the vegetable market and the temple below the hills. Find the Annachi Kadai and walk inside: a full supermarket with Vetri working at the counter.</p>
   <label for="visitorName" style="display:block;font-weight:700;margin-bottom:4px">Your name</label>
   <input id="visitorName" maxlength="24" placeholder="So people in town can greet you" style="width:100%;min-height:44px;font:16px Poppins,sans-serif;border:2px solid #2b2118;border-radius:10px;padding:6px 10px;margin-bottom:12px;box-sizing:border-box">
+  <div id="signinBox" style="display:none;margin:0 0 12px"><div style="font-size:14px;margin-bottom:6px">Exploring is free. To talk to the people of the town, sign in with Google:</div><div class="signin-slot" id="signinSlot"></div></div>
   <button id="go" disabled>Loading the town…</button>
 </div></div>
 
@@ -153,17 +154,18 @@ T.error = msg => { const e = document.getElementById('error'); e.style.display =
 addEventListener('error', e => T.error('Error: ' + e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
 addEventListener('unhandledrejection', e => T.error('Error: ' + (e.reason && e.reason.message || e.reason)));
 </script>
-<script src="js/config.js?v=20261225090530"></script>
-<script src="js/kit.js?v=20261225090530"></script>
-<script src="js/terrain.js?v=20261225090530"></script>
-<script src="js/town.js?v=20261225090530"></script>
-<script src="js/people.js?v=20261225090530"></script>
-<script src="js/traffic.js?v=20261225090530"></script>
-<script src="js/interior.js?v=20261225090530"></script>
-<script src="js/talk.js?v=20261225090530"></script>
-<script src="js/guide.js?v=20261225090530"></script>
-<script src="js/map.js?v=20261225090530"></script>
-<script src="js/main.js?v=20261225090530"></script>
+<script src="js/config.js?v=20261225092020"></script>
+<script src="js/auth.js?v=20261225092020"></script>
+<script src="js/kit.js?v=20261225092020"></script>
+<script src="js/terrain.js?v=20261225092020"></script>
+<script src="js/town.js?v=20261225092020"></script>
+<script src="js/people.js?v=20261225092020"></script>
+<script src="js/traffic.js?v=20261225092020"></script>
+<script src="js/interior.js?v=20261225092020"></script>
+<script src="js/talk.js?v=20261225092020"></script>
+<script src="js/guide.js?v=20261225092020"></script>
+<script src="js/map.js?v=20261225092020"></script>
+<script src="js/main.js?v=20261225092020"></script>
 <script>T.start().catch(e => { T.error('The town could not start: ' + (e && e.message || e)); console.error(e); });</script>
 </body>
 </html>
