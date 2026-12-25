@@ -50,14 +50,9 @@ def videos():
         link = e.find("a:link", NS).get("href")
         if "/shorts/" in link:
             continue
-        vid = e.findtext("yt:videoId", "", NS)
         text = e.findtext("m:group/m:description", "", NS)
-        pic = f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg"
-        try:
-            get(pic)
-        except Exception:
-            pic = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-        out.append({"title": e.findtext("a:title", "", NS), "link": link, "pic": pic,
+        when = datetime.fromisoformat(e.findtext("a:published", "", NS))
+        out.append({"title": e.findtext("a:title", "", NS), "link": link, "date": when,
                     "text": short(text.strip().split("\n\n")[0])})
     return out[:MAX_VIDEOS]
 
@@ -81,18 +76,13 @@ def articles():
 
 
 def video_html(items):
-    cards = []
-    for v in items:
-        cards.append(f'''                <article class="video-card">
-                    <a href="{safe_link(v['link'])}" target="_blank" rel="noopener noreferrer" class="video-thumb"><img src="{safe_link(v['pic'])}" width="1280" height="720" loading="lazy" alt="{esc(v['title'])}"></a>
-                    <div class="video-body">
+    # the same small text cards as the Writing section, newest first
+    return "\n".join(f'''                    <a href="{safe_link(v['link'])}" target="_blank" rel="noopener noreferrer" class="blog-card">
+                        <span class="blog-date">{v['date'].strftime('%b %Y')}</span>
                         <h3>{esc(v['title'])}</h3>
                         <p>{esc(v['text'])}</p>
-                        <div class="project-links"><a href="{safe_link(v['link'])}" class="project-link primary-link" target="_blank" rel="noopener noreferrer"><span>Watch on YouTube</span></a></div>
-                    </div>
-                </article>''')
-    rest = "\n".join(cards[1:])
-    return cards[0] + (f'\n                <div class="video-grid">\n{rest}\n                </div>' if rest else "")
+                        <span class="blog-read-more"><span>Watch on YouTube</span>{ARROW}</span>
+                    </a>''' for v in items)
 
 
 def article_html(items):
