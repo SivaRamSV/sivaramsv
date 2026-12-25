@@ -552,10 +552,11 @@
     try { const saved = localStorage.getItem('town.look'); const el = saved && document.querySelector(`input[name=look][value=${saved}]`); if (el) el.checked = true; } catch (e) {}
     const mayEnter = () => !(T.auth && T.auth.enabled) || T.auth.valid();   // walking in needs a signed-in Google account (where sign-in is set up)
     function startPanel() {
-      const full = room && !room.open, ok = mayEnter() && !full;
-      $('fullBox').style.display = $('queueBtn').style.display = full ? 'block' : 'none';
-      if (full) $('fullBox').textContent = `The town is full right now: all ${room.places} visitors are inside. Watch from above while you wait in line; we'll call you when it's your turn.`;
-      $('go').style.display = ok ? '' : 'none'; $('watch').style.display = full ? 'none' : '';
+      const full = room && !room.open, closed = !!(room && room.closed), ok = mayEnter() && !full;
+      $('fullBox').style.display = full ? 'block' : 'none'; $('queueBtn').style.display = full && !closed ? 'block' : 'none';
+      if (closed) $('fullBox').textContent = 'The town is resting for now: its AI budget for the month is used up. You can still watch it from above.';
+      else if (full) $('fullBox').textContent = `The town is full right now: all ${room.places} visitors are inside. Watch from above while you wait in line; we'll call you when it's your turn.`;
+      $('go').style.display = ok ? '' : 'none'; $('watch').style.display = full && !closed ? 'none' : '';
       for (const id of ['nameBox', 'lookBox']) $(id).style.display = ok ? '' : 'none';
       $('signinBox').style.display = ok || full ? 'none' : 'block';   // no sign-in while there is no room
       if (!ok && !full) T.auth.render($('signinSlot'));
@@ -573,10 +574,11 @@
     setInterval(lookAtDoor, 5000);
     function showWatch(justOpened) {
       const full = room && !room.open, yourTurn = waiting && room && room.open;
-      $('turn').textContent = yourTurn ? "It's your turn! Your place is kept for 2 minutes." : full && waiting && room.position ? `You are number ${room.position} in line. We'll call you here.`
+      const closed = !!(room && room.closed);
+      $('turn').textContent = closed ? 'The town is resting for now: its AI budget for the month is used up. Enjoy the view.' : yourTurn ? "It's your turn! Your place is kept for 2 minutes." : full && waiting && room.position ? `You are number ${room.position} in line. We'll call you here.`
         : (Date.now() - timeUp < 30000 ? 'Your time in town is up, so others get a turn. Nandri, marubadiyum vaanga! ' : '') + (full ? `The town is full (${room.places} visitors inside).` : '');
       $('turn').className = yourTurn ? 'yours' : '';
-      $('enter').style.display = !full && mayEnter() ? '' : 'none'; $('join').style.display = full && !waiting ? '' : 'none';
+      $('enter').style.display = !full && mayEnter() ? '' : 'none'; $('join').style.display = full && !waiting && !closed ? '' : 'none';
       const ask = !full && !mayEnter(); $('watchSignin').style.display = ask ? '' : 'none';
       if (ask && !$('watchSignin').childElementCount) T.auth.render($('watchSignin'));
       if (yourTurn && justOpened) try { document.title = 'Your turn! · Vetri World'; } catch (e) {}
@@ -584,7 +586,7 @@
     function joinLine() { waiting = true; if (!watching) watch(); lookAtDoor(); }
     async function checkIn() {   // every 30 seconds while inside: keeps your place, and says how long you have left
       const d = await talkTo.enter();
-      if (d && playing && !watching) { if (d.ok) until = Date.now() + d.seconds_left * 1000; else sendUp(); }
+      if (d && playing && !watching) { if (d.ok) until = Date.now() + d.seconds_left * 1000; else { if (d.closed) room = { ...(room || {}), open: false, closed: true }; sendUp(); } }
     }
     function tickVisit() {
       if (!playing || watching || !until) { $('timeLeft').style.display = 'none'; return; }
@@ -790,7 +792,10 @@
       phoneSeen = seen; log.textContent = '';
       const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; log.appendChild(p); };
       add('note', 'Message Annachi Kadai like a real customer: "Anna 2 kg ponni rice, 1 kg sugar anuppunga". Vetri reads it, bills it, and Raja packs it. Watch the tablets in the shop.');
-      for (const m of msgs) add(m.from === 'you' ? 'you' : 'shop', m.text);
+      // the shop's screens show everyone as "Visitor 123"; on your own phone, only you see the chat, so it uses your name
+      const me = data && data.me, myName = (T.auth && T.auth.name) || $('visitorName').value.trim();
+      const named = t => (me && myName ? t.split(me).join(myName) : t);
+      for (const m of msgs) add(m.from === 'you' ? 'you' : 'shop', named(m.text));
       if (busy === 'typing') add('shop typing', 'typing…'); else if (busy === 'packing') add('note', 'Raja is packing your order');
       if (!data) add('note', window.TOWN_BRAIN ? 'No signal right now. Please try again in a few seconds.' : 'No signal: the town brain is not running. Start brain/start-brain.command.');
       if (note) add('note', note);

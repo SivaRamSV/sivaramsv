@@ -33,7 +33,7 @@
       try { const r = await fetch(`${BRAIN}/door?ticket=${this.visitor.id}${join ? '&join=1' : ''}`, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
     }
     async enter() {
-      try { const r = await fetch(BRAIN + '/enter', { method: 'POST', headers: headers(), body: JSON.stringify({ visitor_id: this.visitor.id, ticket: this.visitor.id }) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+      try { const r = await fetch(BRAIN + '/enter', { method: 'POST', headers: headers(), body: JSON.stringify({ visitor_id: this.visitor.id, ticket: this.visitor.id }) }); if (r.status === 503) return { ok: false, closed: true }; return r.ok ? await r.json() : null; } catch (e) { return null; }
     }
     leave() { try { fetch(BRAIN + '/leave', { method: 'POST', headers: headers(), keepalive: true, body: JSON.stringify({ visitor_id: this.visitor.id }) }).catch(() => {}); } catch (e) {} }
     async phoneThread() {
