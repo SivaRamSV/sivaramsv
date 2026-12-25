@@ -2,7 +2,8 @@
 (function (T) {
   const { V, C, M } = T;
   const $ = id => document.getElementById(id);
-  const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1000);
+  const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1000) || T.isTouch;
+  T.light = mobile;   // phones and tablets get a lighter town: see 'keeping phones cool' below
   const HAVOK_WASM = 'https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/esm/HavokPhysics.wasm';
   const status = t => { $('go').textContent = t; };
 
@@ -21,7 +22,14 @@
     status('Starting the engine…');
     const { engine, kind } = await makeEngine(canvas);
     const strong = kind === 'WebGPU' && !mobile;
-    if (!strong) engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.5));
+    // keeping phones cool: 30 pictures a second, fewer pixels, simple shadows, no glow; and if that is still too much, less again
+    let tier = 0; try { tier = Math.min(3, +localStorage.getItem('town.tier') || 0); } catch (e) {}
+    const sharpness = () => {
+      if (!T.light) { if (!strong) engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.5)); return; }
+      const budget = [650000, 420000, 300000, 200000][tier];   // how many dots to draw
+      engine.setHardwareScalingLevel(Math.max(1 / (window.devicePixelRatio || 1), Math.sqrt(innerWidth * innerHeight / budget)));
+    };
+    sharpness(); engine.maxFPS = T.light ? 30 : 60;
     try { engine.useReverseDepthBuffer = true; } catch (e) { /* older engines */ }
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0.8, 0.88, 0.93, 1);
@@ -41,10 +49,10 @@
     hemi.intensity = 0.6; hemi.groundColor = C('#8a8f70'); hemi.diffuse = C('#dbe8f2');
     const sun = new BABYLON.DirectionalLight('sun', sunDir, scene);
     sun.position = sunDir.scale(-150); sun.intensity = 2.3; sun.diffuse = C('#fff1dc');
-    const shadows = new BABYLON.CascadedShadowGenerator(strong ? 2048 : 1024, sun);
+    const shadows = new BABYLON.CascadedShadowGenerator(strong ? 2048 : T.light ? 768 : 1024, sun);
     shadows.usePercentageCloserFiltering = true;
     shadows.filteringQuality = strong ? BABYLON.ShadowGenerator.QUALITY_HIGH : BABYLON.ShadowGenerator.QUALITY_LOW;
-    shadows.lambda = 0.85; shadows.shadowMaxZ = 160; shadows.stabilizeCascades = true; shadows.bias = 0.004; shadows.numCascades = strong ? 4 : 2;
+    shadows.lambda = 0.85; shadows.shadowMaxZ = T.light ? 45 : 160; shadows.stabilizeCascades = true; shadows.bias = 0.004; shadows.numCascades = strong ? 4 : 2;
     T.sky(scene, sunDir);
 
     const townMat = new BABYLON.StandardMaterial('town', scene);
@@ -131,7 +139,7 @@
       const d = s.faceTo.subtract(s.at); p.holder.rotation.y = Math.atan2(d.x, d.z);
       return p;
     });
-    const walkers = built.walkPaths.slice(0, strong ? 40 : 16).map((w, i) => {
+    const walkers = built.walkPaths.slice(0, strong ? 40 : T.light ? 12 : 16).map((w, i) => {
       const p = people.make('random');
       let collider = null;
       if (physics) {
@@ -209,7 +217,7 @@
     you.look = 'man';
     you.holder.position = built.spawn.clone();
     let heading = Math.atan2(built.spawnDir.x, built.spawnDir.z);
-    // your EV scooter, parked by the town gate: press F next to it to ride, F again to get off
+    // your EV scooter, parked where you start: press F next to it to ride, F again to get off
     const ev = new BABYLON.TransformNode('evScooter', scene);
     {
       const mat = (name, hex, glow) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = C(hex); m.specularColor = C('#555555'); if (glow) { m.emissiveColor = C(glow); m.disableLighting = !!glow && hex === glow; } return m; };
@@ -262,14 +270,26 @@
       camera.minZ = on ? 2.5 : 0.1;   // depth is finer far away when the near cut-off isn't tiny: no flicker from up high
       thoughts.show(on); $('godHint').style.display = on && !watching ? 'block' : 'none';
     }
-    canvas.addEventListener('wheel', e => {
-      e.preventDefault();
-      if (god && thoughts.focus) { focusRadius *= 1 + e.deltaY * 0.0012; if (focusRadius > 130) { thoughts.focus = null; godRadius = Math.max(godRadius, 230); } focusRadius = Math.max(12, focusRadius); return; }
-      if (god) { godRadius = Math.max(watching ? 95 : 60, Math.min(900, godRadius * (1 + e.deltaY * 0.0012))); if (godRadius < 90) setGod(false); return; }
-      wantRadius = Math.max(2.5, Math.min(indoors ? 4.5 : 61, wantRadius * (1 + e.deltaY * 0.0012)));
-      if (!indoors && wantRadius >= 60.5 && e.deltaY > 0) setGod(true);
-    }, { passive: false });
+    const zoom = by => {
+      if (god && thoughts.focus) { focusRadius *= 1 + by * 0.0012; if (focusRadius > 130) { thoughts.focus = null; godRadius = Math.max(godRadius, 230); } focusRadius = Math.max(12, focusRadius); return; }
+      if (god) { godRadius = Math.max(watching ? 95 : 60, Math.min(900, godRadius * (1 + by * 0.0012))); if (godRadius < 90) setGod(false); return; }
+      wantRadius = Math.max(2.5, Math.min(indoors ? 4.5 : 61, wantRadius * (1 + by * 0.0012)));
+      if (!indoors && wantRadius >= 60.5 && by > 0) setGod(true);
+    };
+    canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY); }, { passive: false });
+    const fingers = new Map(); let apart = 0;   // two fingers on the town: pinch to zoom
+    canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { fingers.set(e.pointerId, [e.clientX, e.clientY]); apart = 0; } });
+    canvas.addEventListener('pointermove', e => {
+      if (!fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size !== 2) return;
+      const [p, q] = [...fingers.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (apart) zoom((apart - d) * 4);
+      apart = d;
+    });
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { fingers.delete(e.pointerId); apart = 0; });
     camera.attachControl(canvas, true);
+    Object.assign(camera.inputs.attached.pointers, { multiTouchPanAndZoom: false, multiTouchPanning: false, pinchZoom: false });   // the pinch above does it
     let dragging = false, lastDrag = -10, time = 0;
     canvas.addEventListener('pointerdown', () => { dragging = true; });
     addEventListener('pointerup', () => { dragging = false; lastDrag = time; });
@@ -278,6 +298,7 @@
     const eyes = new BABYLON.UniversalCamera('eyes', built.spawn.add(V(0, 1.62, 0)), scene);
     eyes.minZ = 0.05; eyes.maxZ = 5000; eyes.fov = 1.05; eyes.inputs.clear();
     let eyeView = false, pitch = 0.05, bodyHidden = false;
+    const filmCam = new BABYLON.TargetCamera('film', V(0, 2, 0), scene); filmCam.minZ = 0.05; filmCam.maxZ = camera.maxZ;
     const arms = new BABYLON.TransformNode('arms', scene); arms.parent = eyes;
     const sleeveMat = new BABYLON.StandardMaterial('sleeve', scene); sleeveMat.diffuseColor = C('#8cb3e6'); sleeveMat.specularColor = BABYLON.Color3.Black();
     const skinMat = new BABYLON.StandardMaterial('handSkin', scene); skinMat.diffuseColor = C('#8c5c3b'); skinMat.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
@@ -304,15 +325,22 @@
         ? '↑ walk · ← → turn · drag to look up and down · Shift run · Space jump · C back to the normal view'
         : '↑ walk · ↓ back · ← → turn · Shift run · Space jump · C eye view · M map · drag to look around · scroll to zoom · E talk';
     }
+    let lookAt = null;
     canvas.addEventListener('pointermove', e => {
-      if (!eyeView || !(e.buttons & 1)) return;
-      heading += e.movementX * 0.004;
-      pitch = Math.max(-1.2, Math.min(1.2, pitch + e.movementY * 0.003));
+      if (!eyeView || !(e.buttons & 1)) { lookAt = null; return; }
+      if (lookAt && lookAt[2] === e.pointerId) {
+        heading += (e.clientX - lookAt[0]) * 0.004;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - lookAt[1]) * 0.003));
+      }
+      lookAt = [e.clientX, e.clientY, e.pointerId];
     });
+    canvas.addEventListener('pointerdown', e => { lookAt = [e.clientX, e.clientY, e.pointerId]; });
 
     // the finishing look
-    try {
-      const pipe = new BABYLON.DefaultRenderingPipeline('look', true, scene, [camera, eyes]);
+    if (T.light) {   // the same colours, without the extra full-screen passes
+      const ip = scene.imageProcessingConfiguration; ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES; ip.exposure = 1.1; ip.contrast = 1.15;
+    } else try {
+      const pipe = new BABYLON.DefaultRenderingPipeline('look', true, scene, [camera, eyes, filmCam]);
       pipe.samples = strong ? 4 : 1; pipe.fxaaEnabled = true;
       pipe.bloomEnabled = true; pipe.bloomThreshold = 0.9; pipe.bloomWeight = 0.18; pipe.bloomScale = 0.5;
       pipe.imageProcessingEnabled = true; pipe.imageProcessing.toneMappingEnabled = true;
@@ -321,7 +349,7 @@
       pipe.sharpenEnabled = strong; if (strong) pipe.sharpen.edgeAmount = 0.2;
     } catch (e) { console.warn('No post effects', e); }
     if (strong) {
-      try { const ao = new BABYLON.SSAO2RenderingPipeline('ao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera, eyes], true); ao.radius = 1.6; ao.totalStrength = 1.1; ao.samples = 16; ao.maxZ = 120; if (scene.geometryBufferRenderer) scene.geometryBufferRenderer.renderTransparentMeshes = false; }   // see-through name tags must not cast a grey box
+      try { const ao = new BABYLON.SSAO2RenderingPipeline('ao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera, eyes, filmCam], true); ao.radius = 1.6; ao.totalStrength = 1.1; ao.samples = 16; ao.maxZ = 120; if (scene.geometryBufferRenderer) scene.geometryBufferRenderer.renderTransparentMeshes = false; }   // see-through name tags must not cast a grey box
       catch (e) { console.warn('No ambient occlusion', e); }
     }
 
@@ -349,15 +377,18 @@
     });
     addEventListener('keyup', e => { keys[e.code] = false; });
     const pad = { x: 0, y: 0 };
-    if (matchMedia('(pointer: coarse)').matches) {
-      const el = $('pad'), knob = el.firstElementChild; el.style.display = 'block'; $('jump').style.display = 'block';
-      $('help').textContent = 'Circle: up to walk, sideways to turn · drag the town to look · pinch to zoom';
-      const move = e => { const r = el.getBoundingClientRect(); let x = (e.clientX - r.left - 60) / 50, y = (e.clientY - r.top - 60) / 50; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } pad.x = x; pad.y = y; knob.style.transform = `translate(${x * 40}px, ${y * 40}px)`; };
-      el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
-      el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) move(e); });
-      el.addEventListener('pointerup', () => { pad.x = pad.y = 0; knob.style.transform = ''; });
-      $('jump').addEventListener('pointerdown', e => { jump = true; e.stopPropagation(); });
-    }
+    new T.TouchControls(() => {
+      const st = { playing: playing && !watching, busy: !!tabOpen || phoneOpen || talkTo.isOpen || guide.isOpen || map.open, god, eyes: eyeView, riding, indoors };
+      if (!st.playing || god) return st;
+      if (indoors) {
+        const who = [['Raja', inside.raja], ['Mani', inside.boy], ['Selvam', inside.selvam]].find(([, p]) => p.holder.isEnabled() && near(p.holder.position, 2.3)), k = nearestTablet(2.6);
+        if (who) st.act = [`Talk to ${who[0]}`, 'KeyE']; else if (near(inside.counter, 2.4)) st.act = ['Talk to Annachi', 'KeyE'];
+        if (k) st[st.act ? 'act2' : 'act'] = [k === 'annachi' ? "Annachi's tablet" : k === 'raja' ? 'Packing tablet' : k === 'delivery' ? 'Delivery tablet' : 'Godown tablet', 'KeyT'];
+      } else if (riding) st.act = ['Get off', 'KeyF'];
+      else if (near(ev.position, 3)) st.act = ['Ride the scooter', 'KeyF'];
+      return st;
+    }, pad, on => { keys.ShiftLeft = on; }, () => { jump = true; });
+    if (T.isTouch) $('godHint').textContent = 'God view · tap a dot to see their thoughts · drag to turn · pinch to zoom';
     let sayTimer = 0;
     const near = (p, r) => p && BABYLON.Vector3.Distance(you.holder.position, p) < r;
     function bubble(html) {
@@ -365,15 +396,17 @@
       clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').style.display = 'none'; }, 6000);
     }
     // move you somewhere else (through a door), with a short fade, GTA-style
+    let moves = 0;
     function moveTo(spot, newHeading, goingIn) {
-      const fade = $('fade'); fade.style.opacity = 1;
+      const fade = $('fade'), mine = ++moves; fade.style.opacity = 1;
       setTimeout(() => {
+        if (mine !== moves) return;   // you were sent somewhere else in the meantime
         if (body) {
           body.disablePreStep = false;
           capsule.position.copyFrom(spot.add(V(0, 0.95, 0)));
           body.setLinearVelocity(V(0, 0, 0));
-          setTimeout(() => { capsule.position.copyFrom(spot.add(V(0, 0.95, 0))); body.setLinearVelocity(V(0, 0, 0)); }, 60);
-          setTimeout(() => { body.disablePreStep = true; }, 250);
+          setTimeout(() => { if (mine !== moves) return; capsule.position.copyFrom(spot.add(V(0, 0.95, 0))); body.setLinearVelocity(V(0, 0, 0)); }, 60);
+          setTimeout(() => { if (mine === moves) body.disablePreStep = true; }, 250);
         }
         you.holder.position.copyFrom(spot);
         heading = newHeading;
@@ -443,6 +476,35 @@
         try { turnBoneTo(arm, fore, mid); turnBoneTo(fore, hand, grip); } catch (e) { you.bones = null; }
       }
     }
+    // people and the parked scooter are solid: you slide around them, and if one walks into you, you are nudged aside
+    const solids = [];
+    function gatherSolids() {
+      solids.length = 0;
+      const person = p => { if (p && p.holder.isEnabled()) solids.push([p.holder.position, 0.3]); };
+      if (indoors) { [inside.annachi, inside.raja, inside.boy, inside.selvam, inside.driver, ...inside.customers].forEach(person); return; }
+      for (const w of walkers) person(w.p);
+      standing.forEach(person); person(inside.selvam); person(inside.driver); person(inside.boy);
+      if (!riding) for (const k of [-0.6, 0, 0.55]) solids.push([ev.position.add(V(Math.sin(ev.rotation.y) * k, 0, Math.cos(ev.rotation.y) * k)), 0.3]);
+    }
+    function onGround() {   // something solid right under your feet: no second jump in the air
+      const p = capsule.position;
+      if (!indoors && p.y - 0.875 - groundAt(p.x, p.z) < 0.3) return true;
+      return scene.getPhysicsEngine().raycast(p.add(V(0, -0.9, 0)), p.add(V(0, -1.15, 0))).hasHit;
+    }
+    function keepOff(flat, mine) {
+      gatherSolids();
+      const me = capsule.position; let x = flat.x, z = flat.z;
+      for (const [p, r] of solids) {
+        if (Math.abs(p.y - (me.y - 0.875)) > 1.6) continue;
+        let dx = me.x - p.x, dz = me.z - p.z, d = Math.hypot(dx, dz); const gap = d - r - mine;
+        if (gap > 0.06 + Math.hypot(flat.x, flat.z) * 0.02) continue;
+        if (d < 0.01) { dx = 1; dz = 0; d = 1; }
+        dx /= d; dz /= d;
+        const into = x * dx + z * dz, out = gap < 0 ? Math.min(2.5, -gap * 8) : 0;   // never towards them; gently out if overlapping
+        if (into < out) { x += dx * (out - into); z += dz * (out - into); }
+      }
+      return V(x, 0, z);
+    }
     function toggleRide() {
       if (riding) {   // step off to the side, so you're clearly standing next to it
         riding = false; ev.rotation.z = 0;   // parked where it stands, wheels on the surface
@@ -483,7 +545,7 @@
     let mapFailed = false;
     map.update(built.spawn, Math.atan2(built.spawnDir.x, built.spawnDir.z));   // draw it once straight away
     let playing = false;
-    $('go').disabled = false; status('Explore from the town gate');
+    $('go').disabled = false; status('Walk into the town');
     try { const saved = localStorage.getItem('town.look'); const el = saved && document.querySelector(`input[name=look][value=${saved}]`); if (el) el.checked = true; } catch (e) {}
     const mayEnter = () => !(T.auth && T.auth.enabled) || T.auth.valid();   // walking in needs a signed-in Google account (where sign-in is set up)
     function startPanel() {
@@ -571,11 +633,43 @@
       until = d ? Date.now() + d.seconds_left * 1000 : 0; checkAt = Date.now(); waiting = false; document.title = 'Vetri World';
       let look = 'man'; try { look = document.querySelector('input[name=look]:checked').value; localStorage.setItem('town.look', look); } catch (e) {} restyle(look);
       visitor.name = ($('visitorName').value.trim() || 'Visitor').slice(0, 24); $('start').style.display = 'none'; playing = true; canvas.focus(); $('minimap').style.display = 'block'; $('mapkeys').style.display = 'block'; $('keys').style.display = 'flex';
-      $('menuhint').onclick = () => guide.toggle(); guide.open(); };
+      $('menuhint').onclick = () => guide.toggle(); guide.greet(); };
     $('resetView').onclick = () => { resetView(); canvas.focus(); };
     // Vetri, the AI agent, as a guide drone: press Tab or tap it
     let menuBW = null, slow = 1;
+    // the guided tour has its own camera: it frames the person or place being talked about, above the text card, on any screen
+    let filming = null, filmTimer = 0;
+    const SHOTS = { counter: [4.0, 1.75, 1.7, 4.6, 1.5, 4.3], packing: [3.0, 1.8, 15.6, 5.0, 1.35, 17.6], rack: [4.3, 1.75, 16.2, 7.4, 1.05, 14.3], godown: [-6.2, 1.8, 24.6, 3.4, 1.4, 23.9] };
+    const showYou = on => { for (const m of you.holder.getChildMeshes()) m.isVisible = on; };
+    const frameShot = () => {
+      const [x, y, z, lx, ly, lz] = SHOTS[filming], tall = innerHeight > innerWidth;
+      filmCam.fov = tall ? 1.05 : 0.85; filmCam.position.copyFrom(inside.L(x, y, z)); filmCam.setTarget(inside.L(lx, ly, lz));
+      if (innerHeight < 500 && !tall) filmCam.rotation.y -= Math.atan(Math.tan(filmCam.fov / 2) * innerWidth / innerHeight * 0.5);   // a phone held sideways: the card is on the left, the picture on the right
+      else filmCam.rotation.x += filmCam.fov * (tall ? 0.17 : 0.14);
+    };
+    const film = place => {
+      clearTimeout(filmTimer);
+      if (!place) { if (filming) { filming = null; inside.tourBags = 0; document.body.classList.remove('filming'); scene.activeCamera = camera; showYou(true); } return; }
+      filmTimer = setTimeout(() => { filming = place; inside.tourBags = 8; document.body.classList.add('filming'); showYou(false); frameShot(); scene.activeCamera = filmCam; }, 330);   // while the screen is dark
+    };
     const guide = new T.Guide(scene, built, {
+      film,
+      filmSpot: () => {   // where Vetri floats in the picture: top right, always in view
+        if (!filming) return null;
+        const d = 1.5, up = Math.tan(filmCam.fov / 2) * d, side = up * innerWidth / innerHeight, tall = innerHeight > innerWidth;
+        return { at: BABYLON.Vector3.TransformCoordinates(V(side * (tall ? 0.6 : innerHeight < 500 ? 0.8 : 0.5), up * (innerHeight < 500 ? 0.3 : 0.5), d), filmCam.getWorldMatrix()), size: tall ? 0.24 : 0.42 };
+      },
+      name: () => (visitor.name === 'Visitor' ? '' : visitor.name),
+      goSpot: place => {   // stand where that step happens, facing it
+        const [x, z, fx, fz] = { counter: [4.4, 1.75, 4.6, 3.6], packing: [3.7, 16.3, 5.3, 18.2], rack: [5.4, 14.6, 7.6, 14.85], godown: [-4.6, 24.6, 3.4, 23.6] }[place];
+        const at = inside.L(x, 0.06, z), to = inside.L(fx, 0.06, fz);
+        if (riding) toggleRide(); if (eyeView) setEyeView(false); if (god) setGod(false);
+        moveTo(at, Math.atan2(to.x - at.x, to.z - at.z), true); camera.beta = 1.32;
+      },
+      tablet: key => { document.body.classList.toggle('film', !!key); if (key) showTab(key); else if (tabOpen) closeTab(); },
+      lorry: () => inside.stageLorry(),
+      phone: () => togglePhone(true),
+      counter: () => { guide.actions.goSpot('counter'); setTimeout(talk, 1200); },
       goInsideShop: () => { if (!indoors) goIn(); },
       goOutside: () => { if (indoors) goOut(); },
       askGuide: () => talkTo.open('guide', `Vanakkam ${visitor.name}! Ask me anything about this town, or how I help Annachi.`, indoors ? 'inside Annachi Kadai' : 'on the bazaar road'),
@@ -584,6 +678,7 @@
         slow = 0.15; scene.animationTimeScale = 0.15; $('vignette').style.opacity = 1;
       },
       menuClosed: () => {
+        film(null);
         if (menuBW) { menuBW.dispose(); menuBW = null; }
         slow = 1; scene.animationTimeScale = 1; $('vignette').style.opacity = 0; canvas.focus();
       },
@@ -592,7 +687,7 @@
     // a counter order: Annachi turns to his tablet and tells Vetri; Vetri bills it and sends it to Raja's queue
     window.addEventListener('vetri-bill', e => {
       const b = e.detail, TA = { 'Toor dal': 'thuvaram paruppu', 'Ponni rice': 'ponni arisi', 'Idli rice': 'idli arisi', 'Sugar': 'sakkarai', 'Rava': 'ravai',
-        'Sunflower oil 1L': 'sunflower ennai', 'Groundnut oil 1L': 'kadalai ennai', 'Coconut': 'thengai', 'Tea powder 250g': 'tea thool', 'Aavin milk 500 ml': 'Aavin paal' };
+        'Sunflower oil 1L': 'sunflower ennai', 'Groundnut oil 1L': 'kadalai ennai', 'Coconut': 'thengai', 'Tea powder 250g': 'tea thool', 'Nila milk 500 ml': 'Nila paal' };
       const items = b ? b.lines.map(l => `${TA[l.name] || l.name} ${l.qty} ${l.unit === 'kg' ? 'kilo' : l.unit}`).join(', ') : 'indha bill';
       inside.speak('annachi', `Vetri, counter order: ${items}.`);
       setTimeout(() => inside.speak('vetri_counter', `Seri Annachi${b ? `, ₹${b.total}` : ''}. Raja-kku anuppitten.`), 1800);
@@ -664,9 +759,21 @@
       for (const [k, t] of Object.entries(inside.tablets)) { const d = BABYLON.Vector3.Distance(you.holder.position, t.at); if (d < bd) { bd = d; best = k; } }
       return best;
     };
+    if (T.isTouch) BABYLON.Scene.DragMovementThreshold = 24;   // a finger always slides a little: still a tap
+    function tabletUnder(e) {   // a fingertip is wide: the nearest tablet within reach of it counts
+      const w = engine.getRenderWidth(), h = engine.getRenderHeight(), box = canvas.getBoundingClientRect(); let best = null, bd = 70;
+      for (const [k, t] of Object.entries(inside.tablets)) {
+        const p = BABYLON.Vector3.Project(t.at, BABYLON.Matrix.IdentityReadOnly, scene.getTransformMatrix(), new BABYLON.Viewport(0, 0, w, h));
+        if (p.z < 0 || p.z > 1) continue;
+        const d = Math.hypot(p.x / w * box.width + box.left - e.clientX, p.y / h * box.height + box.top - e.clientY);
+        if (d < bd) { bd = d; best = k; }
+      }
+      return best;
+    }
     scene.onPointerObservable.add(pi => {
       if (pi.type !== BABYLON.PointerEventTypes.POINTERTAP || !playing || watching) return;
-      const m = pi.pickInfo && pi.pickInfo.pickedMesh, key = m && m.metadata && m.metadata.tablet;
+      const m = pi.pickInfo && pi.pickInfo.pickedMesh; let key = m && m.metadata && m.metadata.tablet;
+      if (!key && T.isTouch && indoors && !(m && m.metadata && m.metadata.guide)) key = tabletUnder(pi.event);
       if (key && inside.tablets[key] && BABYLON.Vector3.Distance(you.holder.position, inside.tablets[key].at) < 7) showTab(key);
     });
 
@@ -791,12 +898,13 @@
       if (body) {
         const v = body.getLinearVelocity();
         let vy = v.y;
-        if (jump && Math.abs(v.y) < 0.6) { vy = 4.8; jumpedAt = time; }   // only from the ground
+        if (jump && Math.abs(v.y) < 0.6 && onGround()) { vy = 4.8; jumpedAt = time; }   // only from the ground
         let flat = dir.length() > 0.01 ? dir.normalizeToNew().scale(speed) : V(0, 0, 0);
         if (island && flat.lengthSquared() > 0.01) {   // stop at the water's edge: river and sea (the bridge is fine)
           const p0 = you.holder.position, ah = flat.normalizeToNew().scale(1.2), ax = p0.x + ah.x, az = p0.z + ah.z;
           if (island.height(ax, az) < -0.7 && !onBridge(ax, az)) flat = V(0, 0, 0);
         }
+        flat = keepOff(flat, riding ? 0.75 : 0.34);
         if (island && !indoors && time - jumpedAt > 0.7) {   // keep your feet on the ground: follow the land smoothly (no bouncing off bumps at speed)
           const p0 = you.holder.position, Bd = town.island && town.island.bridge;
           let g = island.height(p0.x, p0.z);
@@ -872,10 +980,13 @@
       drawBubbles(); thoughts.update();
       if (!feedBusy && time - feedAt > 2) { feedAt = time; pollFeed(); }
       if (phoneOpen && !phoneBusy && time - phoneAt > 2) { phoneAt = time; refreshPhone(); }
+      if (filming) { if (god || eyeView) { const e = eyeView; film(null); if (e) scene.activeCamera = eyes; } else frameShot(); }
       const tourLine = guide.update(dt, you.holder.position, heading, indoors);
       for (const r of rings) r.scaling.setAll(1 + Math.sin(time * 4) * 0.06);
       // inside or outside the shop: the camera comes closer indoors
       const nowIn = inside.contains(you.holder.position);
+      const aside = nowIn && !god && innerHeight > innerWidth ? 0.3 : innerHeight < 500 ? 0.45 : 0;   // on an upright phone indoors, look past your shoulder, not at the back of your head
+      camera.targetScreenOffset.x += (aside - camera.targetScreenOffset.x) * Math.min(1, dt * 4);
       if (nowIn !== indoors) {
         indoors = nowIn;
         if (!god) { camera.upperRadiusLimit = indoors ? 4.5 : 60; wantRadius = indoors ? 3.6 : 9; camera.upperBetaLimit = indoors ? 1.35 : 1.5; }
@@ -901,18 +1012,18 @@
       if (indoors) {
         const k = nearestTablet(2.2);
         const behind = inside.local(you.holder.position)[1] > 3.7;   // on Annachi's side of the counter
-        $('where').textContent = k === 'annachi' && behind ? "Annachi's tablet · click it or press T to see Vetri at work"
+        $('where').textContent = T.hint(k === 'annachi' && behind ? "Annachi's tablet · click it or press T to see Vetri at work"
           : near(inside.counter, 2.4) ? 'At the counter · press E to talk to Annachi'
           : k === 'annachi' ? "Annachi's tablet · click it or press T to see Vetri at work"
           : near(inside.raja.holder.position, 2.3) ? 'Raja · press E to talk to him · T for his packing tablet'
           : inside.boy.holder.isEnabled() && near(inside.boy.holder.position, 2.3) ? 'Mani, the delivery boy · press E to talk to him'
           : near(inside.selvam.holder.position, 2.3) ? 'Selvam, the godown · press E to talk to him'
           : k === 'godown' ? 'The godown tablet · press T to see the lorry bill and stock'
-          : k === 'raja' ? "Raja's packing table · press T to see his tablet" : k === 'delivery' ? 'The bag rack · press T to see the delivery tablet' : 'Inside Annachi Kadai';
+          : k === 'raja' ? "Raja's packing table · press T to see his tablet" : k === 'delivery' ? 'The bag rack · press T to see the delivery tablet' : 'Inside Annachi Kadai');
       } else if (riding) {
-        $('where').textContent = 'On your EV scooter · ↑ to go · Shift for full speed · F to get off';
+        $('where').textContent = T.hint('On your EV scooter · ↑ to go · Shift for full speed · F to get off');
       } else if (BABYLON.Vector3.Distance(you.holder.position, ev.position) < 3) {
-        $('where').textContent = 'Your EV scooter · press F to ride';
+        $('where').textContent = T.hint('Your EV scooter · press F to ride');
       } else if (tourLine) {
         $('where').textContent = tourLine;
       } else if (built.counter) {
@@ -921,7 +1032,28 @@
       }
       if (time - fpsAt > 0.5) { fpsAt = time; $('stats').textContent = `${kind}${physics ? ' · Havok physics' : ''} · ${engine.getFps().toFixed(0)} fps`; }
     });
-    engine.runRenderLoop(() => scene.render());
-    addEventListener('resize', () => engine.resize());
+    // draw only what matters, twice a second; and on a phone that can't keep up, step down (it remembers for next time)
+    const applyTier = () => { sharpness(); if (T.light) scene.shadowsEnabled = tier < 2 && !god; };
+    if (T.light) {   // only people, houses and vehicles cast shadows, drawn every second picture
+      const map = shadows.getShadowMap(); map.refreshRate = 2;
+      map.renderList = map.renderList.filter(m => !/^(palms|shopInside|market|islandPalm|forestTree|real_strands)/.test(m.name));
+    }
+    const goods = scene.meshes.filter(m => /^goods_/.test(m.name));
+    const applyShade = () => { const on = tier < 2 && !god; if (scene.shadowsEnabled !== on) scene.shadowsEnabled = on; };
+    applyTier();
+    let slowFor = 0, startedAt = 0;
+    setInterval(() => {
+      const eye = scene.activeCamera.globalPosition;
+      if (T.updateForest) T.updateForest(eye);
+      const tag = you.holder.getChildMeshes().find(m => /^tag|nameTag/i.test(m.name)); if (tag && tag.isEnabled() === indoors) tag.setEnabled(!indoors);   // indoors your own label is in the way
+      if (T.light) { applyShade(); const seen = indoors || near(built.counter, 28); if (goods.length && goods[0].isEnabled() !== seen) goods.forEach(m => m.setEnabled(seen)); }   // the packets on the shelves can't be made out from down the road
+      people.cull(eye, god ? (T.light ? 260 : 1e6) : T.light ? [55, 45, 35, 28][tier] : 130);
+      if (!T.light || !playing || document.hidden || tabOpen) { slowFor = 0; startedAt = performance.now(); return; }
+      if (performance.now() - startedAt < 6000) return;
+      slowFor = engine.getFps() < 21 ? slowFor + 1 : 0;
+      if (slowFor >= 8 && tier < 3) { tier++; slowFor = 0; startedAt = performance.now(); try { localStorage.setItem('town.tier', tier); } catch (e) {} applyTier(); }
+    }, 500);
+    engine.runRenderLoop(() => { if (!document.hidden) scene.render(); });
+    addEventListener('resize', () => { sharpness(); engine.resize(); });
   };
 })(window.T);

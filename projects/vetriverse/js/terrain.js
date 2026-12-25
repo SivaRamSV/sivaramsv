@@ -118,7 +118,7 @@
     // on the beach side the coast doesn't curve round: it carries on as a long straight shore, land behind it
     const leftShore = (x, z) => {
       if (!ML) return [0, 0];
-      // a tip, like Kanyakumari: two shores meet at a point in front of the village and run back on both sides,
+      // a tip: two shores meet at a point in front of the village and run back on both sides,
       // with bends and coves so it never looks like a drawn circle
       const ax = Math.abs(x - cx - 10), shoreZ = cz + 250 - (Math.sqrt(ax * ax + 4900) - 70) * 0.36
         + (noise.fbm(x * 0.006 + 5, 3.3, 3) - 0.5) * 40 + (noise.fbm(x * 0.025, 7.7, 2) - 0.5) * 14;
@@ -169,7 +169,7 @@
     const terraceY = (S, x, z) => { const t = (z - S.at[1] + 7 * Math.sin(x / 23 + S.at[0])) / (S.size[1] * 0.7); return S.height - Math.max(0, Math.min(2, Math.floor(t + 1.5))) * 2.2; };
     const shelf = (x, z) => Math.max(0, ...PDS.map(S => shelfOf(S, x, z)));
     const hillsBehind = (x, z) => {                                   // the mainland's hills, getting higher further back
-      // much bigger to the left (west): the start of the Western Ghats, closer and taller there
+      // much bigger to the left (west): the start of the big hills, closer and taller there
       const west = smooth((cx - 60 - x) / 420);
       const back = Math.max(0, cz - ML.north_of - z + west * 70);
       const rise = smooth(back / (340 - west * 80)), far = 1 - 0.45 * smooth((back - 480) / 320);
@@ -258,7 +258,12 @@
       pos[k * 3] = x; pos[k * 3 + 1] = height(x, z) - 0.12; pos[k * 3 + 2] = z;
     }
     // (z grows with j here, so the triangles go the other way round from the old hills, or they'd face down and vanish)
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b2 = a + 1, c2 = a + W, d2 = c2 + 1; idx.push(a, b2, c2, b2, d2, c2); }
+    const parts = [], TILE = 45;   // laid out in square pieces, so the ones behind you aren't drawn
+    for (let tj = 0; tj < nz; tj += TILE) for (let ti = 0; ti < nx; ti += TILE) {
+      const from = idx.length;
+      for (let j = tj; j < Math.min(nz, tj + TILE); j++) for (let i = ti; i < Math.min(nx, ti + TILE); i++) { const a = j * W + i, b2 = a + 1, c2 = a + W, d2 = c2 + 1; idx.push(a, b2, c2, b2, d2, c2); }
+      parts.push([from, idx.length - from]);
+    }
     const nrm = new Float32Array(pos.length); BABYLON.VertexData.ComputeNormals(pos, idx, nrm);
     const grass = C('#8aa85a'), lush = C('#5f8f3f'), forest = C('#2f5a2c'), rock = C('#8a857a'), sand = C('#ead7a6'), wet = C('#c9b383'), seabed = C('#3d7f86');
     const trees = [], palms = [];
@@ -293,19 +298,31 @@
     const uvs = new Float32Array(W * Hn * 2); for (let k = 0; k < W * Hn; k++) { uvs[k * 2] = pos[k * 3] / 7; uvs[k * 2 + 1] = pos[k * 3 + 2] / 7; }   // for the ground grain
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nrm; vd.colors = col; vd.indices = idx; vd.uvs = uvs;
     const mesh = new BABYLON.Mesh('island', scene); vd.applyToMesh(mesh);
+    mesh.releaseSubMeshes(); for (const [from, n] of parts) new BABYLON.SubMesh(0, 0, W * Hn, from, n, mesh);
     const m = new BABYLON.StandardMaterial('islandMat', scene); m.specularColor = BABYLON.Color3.Black(); m.diffuseTexture = T.surfaceTexture(scene, 'ground');   // a fine grain over the colours, so grass and sand aren't flat paint
     mesh.material = m; mesh.isPickable = false; mesh.receiveShadows = true; mesh.freezeWorldMatrix();
     // forest trees and coconut palms: one shape each, drawn many times
-    const plant = (name, draw, list, max, sMin, sMax) => {
-      const tb = new T.Batch(), td = T.drawer(tb, BABYLON.Matrix.Identity()); draw(td);
+    const groves = [];
+    T.updateForest = eye => { for (const c of groves) if (c.near && c.far) { const close = Math.hypot(c.mid.x - eye.x, c.mid.y - eye.y, c.mid.z - eye.z) < 210; if (c.near.isEnabled() !== close) { c.near.setEnabled(close); c.far.setEnabled(!close); } } };
+    const plant = (name, draw, list, max, sMin, sMax, drawFar) => {
+      const shape = (n, dr, mat) => { const tb = new T.Batch(); dr(T.drawer(tb, BABYLON.Matrix.Identity()), tb); const s = tb.build(n, scene, mat); s.isPickable = false; return s; };
       const mm = new BABYLON.StandardMaterial(name + 'Mat', scene); mm.specularColor = BABYLON.Color3.Black();
-      const tree = tb.build(name, scene, mm), mats = [];
+      const cells = new Map();   // the trees by 150 m squares: only the squares in view are drawn, and far ones in a simple shape
       const pickN = list.length <= max ? list : list.filter(() => rnd() < max / list.length);
-      for (const [x, y, z] of pickN) { const s = sMin + rnd() * (sMax - sMin); mats.push(T.M(x + (rnd() - 0.5) * 3, y - 0.3, z + (rnd() - 0.5) * 3, 0, rnd() * 6.28, (rnd() - 0.5) * 0.15, V(s, s, s))); }
-      if (mats.length) tree.thinInstanceAdd(mats); tree.isPickable = false;
-      return tree;
+      for (const [x, y, z] of pickN) { const s = sMin + rnd() * (sMax - sMin); const at = T.M(x + (rnd() - 0.5) * 3, y - 0.3, z + (rnd() - 0.5) * 3, 0, rnd() * 6.28, (rnd() - 0.5) * 0.15, V(s, s, s)), key = Math.floor(x / 150) + ',' + Math.floor(z / 150); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(at); }
+      const near = T.light && drawFar ? null : shape(name, draw, mm), far = drawFar ? shape(name + 'Far', drawFar, mm) : null;
+      const lay = (src, mats, n) => { const m = src.clone(src.name + n, null, true); m.makeGeometryUnique(); m.thinInstanceAdd(mats); m.thinInstanceRefreshBoundingInfo(true); m.isPickable = false; m.freezeWorldMatrix(); return m; };
+      let n = 0;
+      for (const mats of cells.values()) {
+        const mid = mats.reduce((a, m) => a.addInPlace(m.getTranslation()), V(0, 0, 0)).scale(1 / mats.length);
+        groves.push({ mid, near: near && lay(near, mats, n), far: far && lay(far, T.light ? mats.filter((_, i) => i % 2 === 0) : mats, n) }); n++;
+      }
+      if (near) near.setEnabled(false); if (far) far.setEnabled(false);
     };
-    plant('forestTree', td => { td.cyl(0.25, 0.4, 3, 0, 1.5, 0, C('#5a4632'), 0, 0, 5); td.ball(2.6, 0, 4.8, 0, C('#2f6b33'), 1, 1.15, 1, 4); td.ball(1.9, 0.9, 6.2, 0.4, C('#3a7a3a'), 1, 1, 1, 4); }, trees, 11000, 0.9, 2.2);
+    plant('forestTree', td => { td.cyl(0.25, 0.4, 3, 0, 1.5, 0, C('#5a4632'), 0, 0, 5); td.ball(2.6, 0, 4.8, 0, C('#2f6b33'), 1, 1.15, 1, 4); td.ball(1.9, 0.9, 6.2, 0.4, C('#3a7a3a'), 1, 1, 1, 4); }, trees, 11000, 0.9, 2.2, (td, tb) => {
+      const blob = (r, x, y, z, color) => tb.add(BABYLON.VertexData.CreateIcoSphere({ radius: r, radiusY: r * 1.15, subdivisions: 1, flat: false }), T.M(x, y, z), color);
+      blob(T.light ? 3.4 : 2.75, 0, 4.7, 0, C('#2f6b33')); if (!T.light) blob(2.0, 0.9, 6.3, 0.4, C('#3a7a3a'));
+    });
     plant('islandPalm', td => {
       td.cyl(0.16, 0.24, 7, 0, 3.5, 0, C('#8a6f4a'), 0.08, 0, 6);
       for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; td.box(0.5, 0.06, 3.2, Math.cos(a) * 1.3, 7.0, Math.sin(a) * 1.3, C(k % 2 ? '#3f7f2f' : '#4f8f37'), 0.35, a); }
@@ -395,6 +412,11 @@
   // The sea: a gently moving surface, glossy, with shallower green-blue near the beach.
   T.sea = (scene, town, engine, reflect = []) => {
     const I = town.island;
+    if (T.light) {   // phones: still water, no reflections (they draw the whole island again, twice)
+      const s = (I.radius + 160) * 2 + 6000, sea = BABYLON.MeshBuilder.CreateGround('sea', { width: s, height: s, subdivisions: 1 }, scene), m = new BABYLON.StandardMaterial('seaMat', scene);
+      sea.position = V(I.center[0], -1.05, I.center[1]); m.disableLighting = true; m.emissiveColor = C('#1d6480');
+      sea.material = m; sea.isPickable = false; sea.freezeWorldMatrix(); return sea;
+    }
     if (I && BABYLON.WaterMaterial) {
       try {
         const size = (I.radius + 160) * 2 + 6000;

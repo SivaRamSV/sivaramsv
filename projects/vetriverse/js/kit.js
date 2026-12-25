@@ -135,7 +135,7 @@ window.T = window.T || {};
     milk:    { ta: 'பால்', en: 'Paal', size: '500 ml', w: 0.12, h: 0.18, d: 0.06, bg: ['#ffffff', '#d6e6ff'], band: '#1f5aa8', emblem: '#7ab3ff', ink: '#0f3a7a' },
     curd:    { ta: 'தயிர்', en: 'Thayir', size: '400 g', w: 0.1, h: 0.09, d: 0.1, bottle: true, bg: ['#ffffff', '#e8f2e0'], band: '#1d7a3a', emblem: '#ffffff', ink: '#1d4f2a' },
     butter:  { ta: 'வெண்ணெய்', en: 'Vennai', size: '100 g', w: 0.11, h: 0.05, d: 0.06, bg: ['#ffe27a', '#f2c230'], band: '#1f5aa8', emblem: '#ffffff', ink: '#173a7a' },
-    colddrink: { ta: 'கூல் டிரிங்க்', en: 'Orange Soda', size: '600 ml', w: 0.07, h: 0.26, d: 0.07, bottle: true, bg: ['#ff9a3a', '#e0601e'], band: '#ffffff', emblem: '#ffe27a', ink: '#ffffff', brand: 'KUMARI' },
+    colddrink: { ta: 'கூல் டிரிங்க்', en: 'Orange Soda', size: '600 ml', w: 0.07, h: 0.26, d: 0.07, bottle: true, bg: ['#ff9a3a', '#e0601e'], band: '#ffffff', emblem: '#ffe27a', ink: '#ffffff', brand: 'NILA' },
   };
   // what goes on each shelf level, bottom to top
   T.SHELF_ROWS = [['rice', 'sugar', 'dal'], ['dal', 'rava', 'salt', 'appalam', 'jaggery'], ['tea', 'coffee', 'sambar', 'chilli', 'soap', 'biscuit'], ['oil', 'sunoil', 'biscuit']];

@@ -9,7 +9,7 @@
   const PEOPLE = 'models/people/';
 
   T.People = class {
-    constructor(scene, shadows, nameTag) {
+    constructor(scene, shadows, nameTag) { this.crowd = [];
       this.scene = scene; this.shadows = shadows; this.nameTag = nameTag;
       this.container = null; this.height = 1.8; this.feet = 0; this.count = 0; this.mats = {};
       this.rnd = T.random(4242);
@@ -96,6 +96,13 @@
       g.putImageData(img, 0, 0); t.update(true, false); t.hasAlpha = true; t.anisotropicFilteringLevel = 8;
       return t;
     }
+    // hide and stop the people who are too far away to see
+    cull(eye, reach) {
+      for (const p of this.crowd) {
+        const far = BABYLON.Vector3.Distance(p.holder.absolutePosition, eye) > reach * (p.far ? 0.95 : 1);
+        if (far !== !!p.far) { p.far = far; p.root.setEnabled(!far); }
+      }
+    }
     makeReal([kind, cloth], label, you) {
       const scene = this.scene, n = this.count++, tall = { man: [1.74, 1.825], man2: [1.71, 1.8], woman: [1.62, 1.735] }[kind];
       const k = 0.01 * tall[0] / tall[1] * (you ? 1 : 0.96 + this.rnd() * 0.08);   // the models are in centimetres
@@ -111,7 +118,7 @@
         m.receiveShadows = true; m.isPickable = false; if (you) m.alwaysSelectAsActiveMesh = true;
         if (!/opacity|strands/.test(part)) this.shadows.addShadowCaster(m);
       }
-      p.bones = {};
+      p.bones = {}; p.root = root; p.rootY = root.position.y; p.lift = 0; p.on = { idle: true, walk: true, run: true }; if (!you) this.crowd.push(p);
       for (const d of root.getDescendants(false)) p.bones[d.name.replace(/_\d+$/, '').replace(/^Bip01_?/, '').toLowerCase() || 'root'] = d;
       for (const [s, q] of [['left', 'l_'], ['right', 'r_']]) { p.bones[s + 'arm'] = p.bones[q + 'upperarm']; p.bones[s + 'forearm'] = p.bones[q + 'forearm']; p.bones[s + 'hand'] = p.bones[q + 'hand']; }   // the names the scooter uses
       for (const g of inst.animationGroups) {
@@ -346,9 +353,20 @@
     p.speed += (speed - p.speed) * 0.15;
     if (p.real) {   // his steps keep pace with the ground: he walks up to 3 m/s, then breaks into a run
       const s = p.speed, run = Math.max(0, Math.min(1, (s - 3) / 1.6)), move = Math.min(1, s / 0.9), w = { idle: 1 - move, walk: move * (1 - run), run: move * run };
-      for (const k in w) if (p.anims[k]) p.anims[k].setWeightForAllAnimatables(w[k]);
+      for (const k in w) if (p.anims[k]) {
+        const on = !p.far && w[k] > 0.01;   // a movement nobody sees, or that isn't used now, costs nothing
+        if (p.on[k] !== on) { p.on[k] = on; if (on) p.anims[k].play(true); else p.anims[k].pause(); p.anims[k].setWeightForAllAnimatables(on ? w[k] : 0); }
+        if (on) p.anims[k].setWeightForAllAnimatables(w[k]);
+      }
+      if (p.far) return;
       if (p.anims.walk) p.anims.walk.speedRatio = Math.max(0.7, Math.min(1.7, s / 1.4));
       if (p.anims.run) p.anims.run.speedRatio = Math.max(0.8, Math.min(1.6, s / 2.75));
+      // the recorded steps push the toes a little below the ground: raise the body by as much, so no shoe sinks in
+      const a = p.bones.l_toe0, b = p.bones.r_toe0;
+      if (a && b) {
+        const low = Math.min(a.absolutePosition.y, b.absolutePosition.y) - p.holder.absolutePosition.y - p.lift;   // as last drawn
+        p.lift = Math.max(0, Math.min(0.1, -low)); p.root.position.y = p.rootY + p.lift / p.holder.scaling.y;
+      }
       return;
     }
     const s = p.speed, w = { idle: Math.max(0, 1 - s / 1.4), walk: s < 1.4 ? s / 1.4 : Math.max(0, 1 - (s - 1.4) / 3), run: Math.max(0, Math.min(1, (s - 1.4) / 3)) };
