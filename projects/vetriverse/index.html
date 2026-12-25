@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdn.babylonjs.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https://assets.babylonjs.com https://*.googleusercontent.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://cdn.babylonjs.com https://assets.babylonjs.com https://accounts.google.com/gsi/ https://vetri-town-brain-wecmwk367a-el.a.run.app; frame-src https://accounts.google.com/gsi/ https://vetri-town-brain-wecmwk367a-el.a.run.app; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Vetri World</title>
 <meta name="claude:search" content="A small made-up coastal town you can walk around in the browser: a bazaar, the Annachi Kadai grocery, a bus stand, a market, a school, a church, a hospital and a temple, with hills and the sea. Real physics, motion-captured people and autos on the road. A 3D town demo, like a tiny open-world game.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5.3.1/700.css" integrity="sha384-xpouNRDDb7hT1Ybt2cwfRH22ZX0J9W33EsOadEi0XyAXgAwhbB8Jb87Ld3DmGcAn" crossorigin="anonymous">
@@ -25,6 +25,7 @@
   #keys span { white-space: nowrap; }
   kbd { display: inline-block; min-width: 22px; padding: 1px 7px; margin-right: 4px; border-radius: 6px; background: #fff; color: #2b2118; font: 700 12px/1.5 Poppins, sans-serif; text-align: center; box-shadow: 0 2px 0 #8a7a66; }
   #menuhint { background: #ffc93c; color: #2b2118; border: 3px solid #2b2118; border-radius: 12px; padding: 5px 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #mapClose { display: none; right: calc(5vw + 10px); top: calc(5vh + 9px); z-index: 61; min-height: 40px; background: #ffc93c; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; padding: 4px 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #bigmap { inset: 5vh 5vw; width: 90vw; height: 90vh; border: 3px solid #2b2118; border-radius: 16px; display: none; cursor: pointer; }
   #mapkeys > :not(#menuhint) { padding: 4px 8px; background: rgb(20 16 12 / .72); color: #fff; border-radius: 10px; }
   @media (max-width: 1000px) { #title small, #stats { display: none; } #where { left: auto; right: 16px; transform: none; max-width: 55vw; } #keys { font-size: 12px; } }
@@ -49,15 +50,15 @@
   #guide button:disabled { opacity: .45; cursor: default; background: rgb(0 0 0 / .4); color: #ddd; }
   #help { display: none !important; }
   #help-old { left: 16px; bottom: 16px; background: rgb(43 33 24 / .72); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 60vw; }
-  #chat { right: 18px; top: 60px; bottom: 260px; width: min(420px, 92vw); z-index: 30; background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 12px; }
-  #chat { display: none; }
+  #chat { right: 18px; top: 60px; bottom: 260px; width: min(420px, 92vw); z-index: 30; background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 12px; box-sizing: border-box; flex-direction: column; }
+  #chat { display: none; } #chat[style*="block"] { display: flex !important; }
   #chatTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 17px; }
   #chatTop button, #chatRow button { background: #ffc93c; border: 2px solid #2b2118; border-radius: 10px; padding: 6px 12px; font: 700 14px Poppins, sans-serif; cursor: pointer; min-height: 40px; }
   #chatHint { font-size: 12px; color: #6b5d4d; margin: 4px 0 8px; }
-  #chatLog { overflow-y: auto; height: calc(100% - 210px); min-height: 120px; font-size: 15px; }
+  #chatLog { overflow-y: auto; flex: 1 1 0; min-height: 60px; font-size: 15px; }
   #chatLog p { margin: 0 0 8px; } #chatLog .you b { color: #1d4f91; } #chatLog p b { color: #b3261e; } #chatLog .note { color: #8a7a66; font-size: 13px; }
   #chatBill { background: #fff3cc; border: 2px solid #2b2118; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font: 13px/1.4 Poppins, sans-serif; white-space: pre-wrap; }
-  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
+  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1; min-width: 0; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
   /* the tablet views, in the Vetri app's own look: cream page, teal bar, ink text, yellow accents */
   #tabView { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); height: min(580px, 86vh); z-index: 40; display: none;
     background: #fff4e0; color: #2b2118; border: 14px solid #161616; border-radius: 26px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); padding: 0 22px 18px; overflow-y: auto; font-size: 15px; }
@@ -74,7 +75,6 @@
   #tabView.app { width: min(1180px, 96vw); height: min(780px, 90vh); padding: 0; background: #fff4e0; overflow: hidden; }
   #tabView.app #tabBody, #tabView.app iframe { width: 100%; height: 100%; border: 0; display: block; }
   #tabView.app #tabClose { position: absolute; right: 10px; top: 10px; z-index: 2; }
-  @media (max-width: 700px), (max-height: 499px) { #tabView.app #tabBody { overflow-y: auto; -webkit-overflow-scrolling: touch; } #tabView.app iframe { height: 1500px; } }   /* phones: the shop's page keeps its full height and you scroll it */
   @media (max-width: 700px) { #start > div { padding: 24px 20px; } #start h1 { font-size: 26px; } #start p { font-size: 15px; } }
   @media (max-height: 499px) and (orientation: landscape) {   /* a phone held sideways: everything fits without scrolling */
     #start { padding: 6px; } #start > div { width: min(620px, 100%); padding: 12px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
@@ -102,11 +102,6 @@
   #phoneLog .you { background: #dcf8c6; margin-left: auto; } #phoneLog .shop { background: #fff; } #phoneLog .note { background: none; box-shadow: none; color: #6b6b6b; font-size: 12px; text-align: center; max-width: 100%; }
   #phoneRow { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; } #phoneRow input { flex: 1; min-height: 40px; border: 0; border-radius: 20px; padding: 0 12px; font: 15px Poppins, sans-serif; }
   #phoneRow button { background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
-  #voiceRow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; flex-wrap: wrap; }
-  #micBtn { background: #1f6f78; color: #fff; border: 2px solid #2b2118; border-radius: 22px; padding: 8px 16px; font: 700 15px Poppins, sans-serif; cursor: pointer; min-height: 44px; }
-  #micBtn.on { background: #c8421c; animation: micPulse 1s infinite; } @keyframes micPulse { 50% { box-shadow: 0 0 0 8px rgb(200 66 28 / .25); } }
-  #micLang { min-height: 36px; border: 2px solid #2b2118; border-radius: 10px; font: 14px Poppins, sans-serif; }
-  #micState { color: #6b5d4d; font-size: 12px; }
   #brainState { font-size: 11px; color: #8a7a66; margin-top: 6px; }
   #say { left: 50%; bottom: 90px; transform: translateX(-50%); background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 10px 16px; max-width: 520px; display: none; }
   #start { inset: 0; display: grid; place-items: center; background: rgb(20 30 40 / .35); }
@@ -159,7 +154,9 @@
   body.touch #minimap { top: 66px; bottom: auto; width: 150px; height: 150px; }
   body.touch #say { bottom: 200px; }
   body.touch #godHint { top: auto !important; bottom: 24px; width: max-content; max-width: 86vw; box-sizing: border-box; text-align: center; }
-  body.touch #chat { bottom: 24px; }
+  body.touch #chat { bottom: 16px; }
+  @media (max-width: 700px) { #chat { left: 10px; right: 10px; width: auto; } body.touch #bigmap { top: 18vh; bottom: auto; height: 100vw; max-height: 64vh; } #mapClose { top: calc(18vh + 9px); } }
+  @media (max-height: 499px) { body.touch #chat { top: 8px; bottom: 8px; } #chatHint { display: none; } #chatBill { max-height: 64px; overflow-y: auto; } }
   @media (max-width: 700px) {
     body.touch #minimap { width: 100px; height: 100px; } body.touch #pad { width: 120px; height: 120px; left: 16px; bottom: 24px; } body.touch #pad i { left: 36px; top: 36px; }
     body.touch #jump, body.touch #run { width: 66px; height: 66px; font-size: 14px; bottom: 24px; } body.touch #jump { right: 14px; } body.touch #run { right: 88px; }
@@ -184,6 +181,7 @@
   <span><kbd>Tab</kbd>menu &amp; guide</span><span>drag: look around · scroll: zoom</span>
 </div>
 <canvas id="bigmap" class="panel"></canvas>
+<button id="mapClose" class="panel" type="button">Close ✕</button>
 <div id="help" class="panel">↑ walk · ↓ back · ← → turn · Shift run · Space jump · C eye view · M map · Tab or G menu · drag to look around · scroll to zoom · E talk  (W A S D work too)</div>
 <div id="say" class="panel"></div>
 <div id="pad" class="panel"><i></i></div>
@@ -211,8 +209,7 @@
   <div id="chatHint"></div>
   <div id="chatLog"></div>
   <pre id="chatBill">Your bill is empty.</pre>
-  <div id="voiceRow"><button id="micBtn" type="button" title="Tap to talk (or hold the Option key)">🎤 Tap to talk</button><select id="micLang" aria-label="Language you speak"><option value="ta-IN">தமிழ்</option><option value="en-IN">English</option></select><label><input id="voiceOn" type="checkbox" checked> They talk back</label><span id="micState"></span></div>
-  <div id="chatRow"><input id="chatInput" placeholder="…or type here" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
+  <div id="chatRow"><input id="chatInput" placeholder="Type here, in Tamil or English" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
   <div id="brainState"></div>
 </div>
 <div id="start" class="panel"><div>
@@ -232,21 +229,21 @@
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.56.2/babylonjs.loaders.min.js" integrity="sha384-u+jmBF3Ig/827G8UT4kF+dDbuY0uXakBSGip6BUjiZ7IHqxA44vGxcpx76wGLI3f" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8.56.2/babylonjs.materials.min.js" integrity="sha384-rD90w1yCBa4kbBbtmWbsHQo6S9Fpmzt+m0jkgW4yLAjpJqKYcrYpuaU37RUr8Izd" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/umd/HavokPhysics_umd.js" integrity="sha384-URPaRJYB3EqNRY2UQ8885EEn+EyR0u1XN3INF3VuTgsyAMyWywz8baP41udSMyHc" crossorigin="anonymous"></script>
-<script src="js/errors.js?v=20261225193819"></script>
-<script src="js/config.js?v=20261225193819"></script>
-<script src="js/auth.js?v=20261225193819"></script>
-<script src="js/kit.js?v=20261225193819"></script>
-<script src="js/touch.js?v=20261225193819"></script>
-<script src="js/terrain.js?v=20261225193819"></script>
-<script src="js/town.js?v=20261225193819"></script>
-<script src="js/people.js?v=20261225193819"></script>
-<script src="js/traffic.js?v=20261225193819"></script>
-<script src="js/interior.js?v=20261225193819"></script>
-<script src="js/talk.js?v=20261225193819"></script>
-<script src="js/guide.js?v=20261225193819"></script>
-<script src="js/map.js?v=20261225193819"></script>
-<script src="js/thoughts.js?v=20261225193819"></script>
-<script src="js/main.js?v=20261225193819"></script>
-<script src="js/start.js?v=20261225193819"></script>
+<script src="js/errors.js?v=20261225195149"></script>
+<script src="js/config.js?v=20261225195149"></script>
+<script src="js/auth.js?v=20261225195149"></script>
+<script src="js/kit.js?v=20261225195149"></script>
+<script src="js/touch.js?v=20261225195149"></script>
+<script src="js/terrain.js?v=20261225195149"></script>
+<script src="js/town.js?v=20261225195149"></script>
+<script src="js/people.js?v=20261225195149"></script>
+<script src="js/traffic.js?v=20261225195149"></script>
+<script src="js/interior.js?v=20261225195149"></script>
+<script src="js/talk.js?v=20261225195149"></script>
+<script src="js/guide.js?v=20261225195149"></script>
+<script src="js/map.js?v=20261225195149"></script>
+<script src="js/thoughts.js?v=20261225195149"></script>
+<script src="js/main.js?v=20261225195149"></script>
+<script src="js/start.js?v=20261225195149"></script>
 </body>
 </html>

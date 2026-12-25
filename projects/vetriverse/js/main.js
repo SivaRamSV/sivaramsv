@@ -370,7 +370,7 @@
       if (e.code === 'KeyC') setEyeView(!eyeView);
       if (e.code === 'KeyG' && playing) setGod(!god);
       if (e.code === 'KeyP' && playing) togglePhone();
-      if (e.code === 'Escape' && tabOpen) closeTab();
+      if (e.code === 'Escape' && tabOpen) closeTab(); else if (e.code === 'Escape' && map.open) map.toggle();
       if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = nearestTablet(2.6); if (k) showTab(k); } }
       if (e.code === 'Tab' && playing) { guide.toggle(); e.preventDefault(); }
       if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -535,9 +535,12 @@
     const visitor = { id: 'W-' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36).padStart(2, '0')).join(''), name: 'Visitor' };
     const talkTo = new T.Talk(visitor);
     talkTo.onClose = () => canvas.focus();
-    const map = new T.Map(built, town);
-    map.onPick = (x, z) => {
-      if (watching) return;   // go to the nearest street to where you clicked
+    const map = new T.Map(built, town); if (island) setTimeout(() => map.paintLand(island.height), 1500);
+    map.onPick = (x, z, name) => {
+      if (watching) return;
+      if (riding) toggleRide(); if (god) setGod(false);
+      if (name) { $('where').textContent = 'Going to ' + name; }
+        // go to the nearest street to where you clicked
       let best = null, bd = Infinity;
       for (const r of Object.values(built.roads)) for (const p of r.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
       if (best) moveTo(V(best.x, 0, best.z), heading, false);
@@ -720,7 +723,7 @@
       const v = lastViews, body = $('tabBody');
       let h = `<h2>${esc(TAB_NAMES[key])}</h2>`;
       if (!v) {
-        h += '<div class="sub">Not connected</div><p>This tablet shows the real shop when the town brain is running. Double-click <b>start-brain.command</b> in the brain folder, then wait a few seconds.</p>';
+        h += window.TOWN_BRAIN ? '<div class="sub">Connecting…</div><p>The shop is taking a moment to answer. Close this and open it again in a few seconds.</p>' : '<div class="sub">Not connected</div><p>This tablet shows the real shop when the town brain is running. Double-click <b>start-brain.command</b> in the brain folder, then wait a few seconds.</p>';
       } else if (key === 'godown') {
         const L = v.lorry || {};
         h += '<div class="sub">The camera over the shutter lets Vetri count every carton Selvam carries in. Then Selvam comes to this tablet and tells Vetri what the cartons are; Vetri checks the count against the camera and records the stock.</div>';
@@ -787,7 +790,7 @@
       const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; log.appendChild(p); };
       add('note', 'Message Annachi Kadai like a real customer: "Anna 2 kg ponni rice, 1 kg sugar anuppunga". Vetri reads it, bills it, and Raja packs it. Watch the tablets in the shop.');
       for (const m of msgs) add(m.from === 'you' ? 'you' : 'shop', m.text);
-      if (!data) add('note', 'No signal: the town brain is not running. Start brain/start-brain.command.');
+      if (!data) add('note', window.TOWN_BRAIN ? 'No signal right now. Please try again in a few seconds.' : 'No signal: the town brain is not running. Start brain/start-brain.command.');
       if (note) add('note', note);
       log.scrollTop = 1e6;
     }
@@ -992,7 +995,7 @@
         if (!god) { camera.upperRadiusLimit = indoors ? 4.5 : 60; wantRadius = indoors ? 3.6 : 9; camera.upperBetaLimit = indoors ? 1.35 : 1.5; }
       }
       $('minimap').style.display = indoors && !god ? 'none' : 'block';   // the map shows outdoors and always in god view
-      try { if (!indoors || god) map.update(you.holder.position, heading); }
+      try { if (!indoors || god || map.open) map.update(you.holder.position, heading); }
       catch (err) { if (!mapFailed) { mapFailed = true; T.error('Map problem: ' + err.message); } }
       // keep the camera in front of walls: look from your head towards the camera, stop at the first wall.
       // Indoors the camera also stays inside the shop's room, so turning around never shows the street through a wall.
