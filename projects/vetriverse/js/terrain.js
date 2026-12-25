@@ -359,7 +359,7 @@
         L.push(V(x - tz * 1.8, y, z + tx * 1.8)); Rr.push(V(x + tz * 1.8, y, z - tx * 1.8));
       });
       const rib = BABYLON.MeshBuilder.CreateRibbon('paddyPath', { pathArray: [L, Rr], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
-      const pm = new BABYLON.StandardMaterial('paddyPathMat', scene); pm.diffuseColor = C('#8a6a45'); pm.specularColor = BABYLON.Color3.Black();
+      const pm = new BABYLON.StandardMaterial('paddyPathMat', scene); pm.diffuseColor = C('#5e452c'); pm.specularColor = BABYLON.Color3.Black();
       rib.material = pm; rib.isPickable = false; rib.receiveShadows = true;
     }
     const drawGhat = (road, nm) => {   // a ghat road: asphalt on the ground, from the village gate up through the pass
@@ -369,16 +369,19 @@
         for (let k = 0; k < n2; k++) pts.push([ax + (bx2 - ax) * k / n2, az + (bz2 - az) * k / n2]);
       }
       pts.push(road[road.length - 1]);
-      const left = [], right = [], a1 = [], a2 = [];
+      const left = [], right = [], a1 = [], a2 = []; let along = 0;
       pts.forEach(([x, z], i) => {
         const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(pts.length - 1, i + 1)];
         let tx = qx - px, tz = qz - pz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-        const y = Math.max(0, height(x, z)) + 0.1, nxr = -tz, nzr = tx;
+        if (i) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+        const y = Math.max(0, height(x, z)) + (along < 17 ? 0.012 : along < 45 ? 0.035 : 0.08), nxr = -tz, nzr = tx;   // just under the village road where they overlap (the first 16 m), so there's no slab on top of it
         left.push(V(x + nxr * 3.6, y, z + nzr * 3.6)); right.push(V(x - nxr * 3.6, y, z - nzr * 3.6));
-        a1.push(V(x + nxr * 0.08, y + 0.03, z + nzr * 0.08)); a2.push(V(x - nxr * 0.08, y + 0.03, z - nzr * 0.08));
+        if (along >= 16) a1.push(V(x + nxr * 0.08, y + 0.03, z + nzr * 0.08)); if (along >= 16) a2.push(V(x - nxr * 0.08, y + 0.03, z - nzr * 0.08));
       });
       const ribbon = BABYLON.MeshBuilder.CreateRibbon(nm, { pathArray: [left, right], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
-      const rm = new BABYLON.StandardMaterial(nm + 'Mat', scene); rm.diffuseColor = C('#3a3c40'); rm.specularColor = C('#111111');
+      const rp = ribbon.getVerticesData(BABYLON.VertexBuffer.PositionKind), ru = []; for (let k = 0; k < rp.length; k += 3) ru.push(rp[k] / 8, rp[k + 2] / 8);
+      ribbon.setVerticesData(BABYLON.VertexBuffer.UVKind, ru);   // the same tarmac as the village streets
+      const rm = new BABYLON.StandardMaterial(nm + 'Mat', scene); rm.diffuseTexture = T.surfaceTexture(scene, 'asphalt'); rm.specularColor = C('#111111');
       ribbon.material = rm; ribbon.receiveShadows = true; ribbon.isPickable = false;
       const line = BABYLON.MeshBuilder.CreateRibbon(nm + 'Line', { pathArray: [a1, a2], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
       const lm = new BABYLON.StandardMaterial(nm + 'LineMat', scene); lm.diffuseColor = C('#f2f2e6'); lm.emissiveColor = C('#555550');

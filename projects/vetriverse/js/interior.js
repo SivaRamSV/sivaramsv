@@ -293,8 +293,8 @@
       this.annachi = place('annachi', 'Annachi', 4.6, 4.3, 4.6, 0);
       this.raja = place('shopboy', 'Raja', 5.0, 17.3, 5.0, 19);
       this.customers = [place('saree', 'Lakshmi akka', -2.85, 9, -1.8, 9), place('veshti', '', -6.4, 11.3, -8, 11.3), place('random', '', 0.5, 12, 1.5, 12)];
-      this.boy = place('lungi', 'Mani', 6.6, 12.9, 8, 12.9);
-      this.selvam = place('veshti', 'Selvam', -1.6, D + 3.0, -1.6, D + 6);
+      this.boy = place('mani', 'Mani', 6.6, 12.9, 8, 12.9);
+      this.selvam = place('selvam', 'Selvam', -1.6, D + 3.0, -1.6, D + 6);
       this.driver = place('shirt', 'Lorry driver', 6.0, D + 5.4, 6.0, D + 3);
       this.driver.holder.setEnabled(false);
       this.lorry = this.makeLorry(); this.lorry.setEnabled(false);

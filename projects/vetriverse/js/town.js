@@ -70,9 +70,22 @@
       const pos = [], nrm = [], col = [], idx = [];
       for (let i = 0; i < r.pts.length - 1; i++) {
         const p = r.pts[i], q = r.pts[i + 1];
-        if (skipJunctions && (road.nearOther(r.id, p, 3.5) || road.nearOther(r.id, q, 3.5))) continue;
         const np = leftAt(r, i), nq = leftAt(r, i + 1), c = colors[Math.floor(i / every) % colors.length], base = pos.length / 3;
+        if (!c) continue;   // a gap between dashes
+        // stop only where this strip itself would run onto another road, so the far side of a junction keeps its kerb
+        if (skipJunctions && [p.add(np.scale(a)), p.add(np.scale(b)), q.add(nq.scale(a)), q.add(nq.scale(b))].some(v => road.nearOther(r.id, v, 0.1))) continue;
         for (const v of [p.add(np.scale(a)), p.add(np.scale(b)), q.add(nq.scale(b)), q.add(nq.scale(a))]) { pos.push(v.x, y, v.z); nrm.push(0, 1, 0); col.push(c.r, c.g, c.b, 1); }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2);
+      }
+      if (pos.length) roadBatch.raw(pos, nrm, col, idx);
+    }
+    // the upright face of a kerb, down to the road (without it the kerb floats and the grass shows under it)
+    function kerbFace(r, a, top, colors) {
+      const pos = [], nrm = [], col = [], idx = [], s = -Math.sign(a);
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const np = leftAt(r, i), nq = leftAt(r, i + 1), p = r.pts[i].add(np.scale(a)), q = r.pts[i + 1].add(nq.scale(a)), c = colors[i % colors.length], base = pos.length / 3;
+        if (road.nearOther(r.id, p, 0.1) || road.nearOther(r.id, q, 0.1)) continue;
+        for (const [v, y] of [[p, 0], [p, top], [q, top], [q, 0]]) { pos.push(v.x, y, v.z); nrm.push(np.x * s, 0, np.z * s); col.push(c.r, c.g, c.b, 1); }
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2);
       }
       if (pos.length) roadBatch.raw(pos, nrm, col, idx);
@@ -87,23 +100,24 @@
         let along = 0;
         for (let i = 0; i < r.pts.length; i++) {
           const p = r.pts[i], n = leftAt(r, i); if (i) along += BABYLON.Vector3.Distance(r.pts[i - 1], p);
-          const L = p.add(n.scale(-h)), R = p.add(n.scale(h)); const yy = 0.02 + tarmacN * 0.003; pos.push(L.x, yy, L.z, R.x, yy, R.z); uv.push(0, along / 8, r.width / 8, along / 8);   // each road a hair higher, so crossings don't flicker
+          const L = p.add(n.scale(-h)), R = p.add(n.scale(h)); const yy = 0.02 + tarmacN * 0.003, tu = v => [v.x / 8, v.z / 8]; pos.push(L.x, yy, L.z, R.x, yy, R.z); uv.push(...tu(L), ...tu(R));   // each road a hair higher, and one texture laid across the whole town, so crossings show no seam
           if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b, b + 2, b + 1, b + 1, b + 2, b + 3); }
         }
         const m = new BABYLON.Mesh('tarmac_' + r.id, scene), vd = new BABYLON.VertexData(), nr = [];
         vd.positions = pos; vd.uvs = uv; vd.indices = idx; BABYLON.VertexData.ComputeNormals(pos, idx, nr); for (let k = 1; k < nr.length; k += 3) { nr[k - 1] = 0; nr[k] = 1; nr[k + 1] = 0; } vd.normals = nr; vd.applyToMesh(m);
         m.material = tarmacMat; m.receiveShadows = true; m.isPickable = false; m.freezeWorldMatrix(); tarmacN++;
       }
-      ribbon(r, -0.08, 0.08, 0.03, [C('#f2f2e6'), asphalt, asphalt], 1, true);
+      ribbon(r, -0.08, 0.08, 0.02 + (tarmacN - 1) * 0.003 + 0.015, [C('#f2f2e6'), null, null], 1, true);   // just above this road's own tarmac
       for (const s of [1, -1]) {
         ribbon(r, s * h, s * (h + 0.18), 0.2, [C('#f7cc1a'), C('#141414')], 1, true);
+        kerbFace(r, s * h, 0.2, [C('#f7cc1a'), C('#141414')]);
         ribbon(r, s * (h + 0.18), s * (h + FOOT), 0.14, [C('#a8a39b')], 1, true);
         // footpaths are solid, so you step up onto them
-        for (let d = 2; d < road.length(r.id) - 2; d += 4) {
+        for (let d = 1; d < road.length(r.id) - 1; d += 2) {
           const p = road.point(r.id, d), o = road.left(r.id, d).scale(s * (h + (FOOT + 0.18) / 2));
-          if (road.nearOther(r.id, p.add(o), 3)) continue;
+          if (road.nearOther(r.id, p.add(o), 1.6)) continue;
           const t = road.dir(r.id, d);
-          addCollider(4.1, 0.14, FOOT + 0.18, M(p.x + o.x, 0.07, p.z + o.z, 0, Math.atan2(t.x, t.z) + Math.PI / 2, 0));
+          addCollider(2.1, 0.14, FOOT + 0.18, M(p.x + o.x, 0.07, p.z + o.z, 0, Math.atan2(t.x, t.z) + Math.PI / 2, 0));
         }
       }
     }
@@ -330,6 +344,8 @@
     }
 
     // ---------------- houses along every road, with a second row where there's room
+    const pp = (town.island && town.island.paddy_path) || [];   // and off the dirt path from the temple up to the paddy fields
+    for (let i = 0; i + 1 < pp.length; i++) for (let t = 0; t < 1; t += 0.1) footprints.push([pp[i][0] + (pp[i + 1][0] - pp[i][0]) * t, pp[i][1] + (pp[i + 1][1] - pp[i][1]) * t, 2.5]);
     if (town.island && town.island.river) {   // keep houses off the river (it bends up to ~20 m either side of its line)
       for (const rv of [town.island.river, ...(town.island.branches || []).map(b => b.line)])
       for (let i = 0; i + 1 < rv.length; i++) { const [ax, az] = rv[i], [bx, bz] = rv[i + 1], L = Math.hypot(bx - ax, bz - az); for (let t = 0; t < L; t += 8) footprints.push([ax + (bx - ax) * t / L, az + (bz - az) * t / L, 26]); }

@@ -85,7 +85,7 @@ window.T = window.T || {};
     for (let i = 0; i < N * N; i++) {
       const fine = rnd(), b = blob[i];
       let v;
-      if (kind === 'asphalt') { v = 62 + b * 9 + (fine - 0.5) * 7; if (fine > 0.996) v += 14; }   // tar with light chips of stone
+      if (kind === 'asphalt') { v = 62 + b * 9 + (fine - 0.5) * 7; if (fine > 0.996) v += 7; }   // tar with light chips of stone
       else v = 234 + b * 14 + (fine - 0.5) * 10;                                                                                // a grain over the land's own colours
       v = Math.max(0, Math.min(255, v));
       const tint = kind === 'asphalt' ? [0.98, 0.99, 1.04] : [1, 1, 0.97];

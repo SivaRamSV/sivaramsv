@@ -5,7 +5,7 @@
       this.built = built; this.town = town;
       this.mini = document.getElementById('minimap'); this.big = document.getElementById('bigmap');
       // make sure the radar can be seen: fixed in the bottom right corner, above everything else in the game
-      Object.assign(this.mini.style, { position: 'fixed', right: '18px', bottom: '18px', width: '210px', height: '210px', zIndex: 50, display: 'block' });
+      Object.assign(this.mini.style, { position: 'fixed', right: '18px', bottom: '18px', zIndex: 50, display: 'block' });
       this.big.style.zIndex = 60;
       this.mg = this.mini.getContext('2d'); this.bg = this.big.getContext('2d');
       this.open = false;

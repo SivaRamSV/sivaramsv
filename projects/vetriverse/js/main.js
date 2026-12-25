@@ -3,12 +3,12 @@
   const { V, C, M } = T;
   const $ = id => document.getElementById(id);
   const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1000);
-  const HAVOK_WASM = 'https://cdn.jsdelivr.net/npm/@babylonjs/havok@1/lib/esm/HavokPhysics.wasm';
+  const HAVOK_WASM = 'https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/esm/HavokPhysics.wasm';
   const status = t => { $('go').textContent = t; };
 
-  async function makeEngine(canvas) {
+  async function makeEngine(canvas) {   // phones use WebGL: with the lighter settings they get, the sea's reflection breaks the whole picture on WebGPU
     let ok = false;
-    try { ok = !!navigator.gpu && await BABYLON.WebGPUEngine.IsSupportedAsync; } catch (e) { ok = false; }
+    try { ok = !mobile && !!navigator.gpu && await BABYLON.WebGPUEngine.IsSupportedAsync; } catch (e) { ok = false; }
     if (ok) {
       try { const e = new BABYLON.WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true }); await e.initAsync(); return { engine: e, kind: 'WebGPU' }; }
       catch (e) { console.warn('WebGPU failed, using WebGL', e); }
@@ -95,7 +95,7 @@
       if (I && island && physics) {   // the rest of the land, coarse but walkable, so you can go anywhere: the bridge, the paddy, the hills
         const [cx, cz] = I.center, st = 4, xa = cx - 700, xb = cx + 900, za = cz - 1000, zb = cz + 300;   // fine enough to match the hills you see, far enough back for the ghat roads
         const nx = Math.round((xb - xa) / st), nz = Math.round((zb - za) / st), W = nx + 1, pos = [], idx = [];
-        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = xa + i * st, z = za + j * st; pos.push(x, island.height(x, z) - 0.03, z); }
+        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = xa + i * st, z = za + j * st; pos.push(x, island.height(x, z), z); }
         for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i; idx.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); }
         const g = new BABYLON.Mesh('walkLand', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.applyToMesh(g);
         g.isVisible = false; g.isPickable = false;
@@ -123,6 +123,7 @@
 
     status('Bringing people in…');
     const people = new T.People(scene, shadows, nameTag);
+    await people.loadReal();
     if (!await people.load()) T.error('The people could not load, so simple figures are used.');
     const standing = built.people.map(s => {
       const p = people.make(s.look, s.name);
@@ -143,6 +144,7 @@
     const traffic = new T.Traffic(scene, town, built, { shadows, townMat, physics, people });
     status('Fitting out the Annachi Kadai…');
     const inside = new T.Interior(scene, { shadows, addCollider, townMat, sign }, people, built.shopFrame);
+    const thoughts = new T.Thoughts(scene, canvas, built, { walkers, standing, traffic, inside });
     let indoors = false, outsideSpot = null, doorWait = 0;
     // glowing rings on the ground at the doors: walk into one to go in or out, GTA-style
     const ring = (pos) => {
@@ -193,7 +195,18 @@
     }
 
     // you
-    const you = people.make('shirt', 'You');
+    const you = people.make('you', 'You');
+    function restyle(look) {   // dress your person in the look you picked on the start screen (kept in this browser only)
+      if (!look || look === you.look) return;
+      const old = you.holder.getChildren().slice(), oldAnims = Object.values(you.anims || {});
+      const p2 = people.make(look === 'man' ? 'you' : 'youWoman', 'You');
+      for (const c of p2.holder.getChildren().slice()) c.parent = you.holder;
+      for (const c of old) c.dispose(false, !you.real);   // the realistic person's textures are shared, so keep them
+      for (const g of oldAnims) try { g.dispose(); } catch (e) {}
+      you.anims = p2.anims; you.bones = p2.bones; you.real = p2.real; you.holder.scaling.copyFrom(p2.holder.scaling); you.look = look;
+      p2.holder.dispose();
+    }
+    you.look = 'man';
     you.holder.position = built.spawn.clone();
     let heading = Math.atan2(built.spawnDir.x, built.spawnDir.z);
     // your EV scooter, parked by the town gate: press F next to it to ride, F again to get off
@@ -237,19 +250,22 @@
     // God view: zoom out past the street (or press G) and the camera rises over the whole island; you can turn it
     // and watch everyone. Zoom back in (or G again) to return to your person.
     let god = false, godRadius = 520, godT = 0;
+    let focusRadius = 38; thoughts.onFocus = p => { if (p) focusRadius = p.ai ? 60 : 38; };
+    let watching = false;   // not signed in: you see the whole town at work from above, but you aren't in it
     const islandCentre = town.island ? V(town.island.center[0], 0, town.island.center[1]) : V(0, 0, 0);
     function setGod(on) {
-      if (on === god || indoors || eyeView) return;
+      if (on === god || indoors || eyeView || (watching && !on)) return;
       god = on;
       camera.upperRadiusLimit = on ? 900 : 60; camera.lowerBetaLimit = on ? 0.12 : 0.2; camera.upperBetaLimit = on ? 1.25 : 1.5;
       if (on) { godRadius = 520; camera.beta = Math.min(camera.beta, 0.9); camera.alpha = Math.PI / 2; godT = 0; } else { wantRadius = 18; }   // from over the sea, looking at the village with the hills behind
       scene.fogDensity = on ? 0.3 / Math.max(400, godRadius) : 0.0024;
       camera.minZ = on ? 2.5 : 0.1;   // depth is finer far away when the near cut-off isn't tiny: no flicker from up high
-      $('godHint').style.display = on ? 'block' : 'none';
+      thoughts.show(on); $('godHint').style.display = on && !watching ? 'block' : 'none';
     }
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      if (god) { godRadius = Math.max(60, Math.min(900, godRadius * (1 + e.deltaY * 0.0012))); if (godRadius < 90) setGod(false); return; }
+      if (god && thoughts.focus) { focusRadius *= 1 + e.deltaY * 0.0012; if (focusRadius > 130) { thoughts.focus = null; godRadius = Math.max(godRadius, 230); } focusRadius = Math.max(12, focusRadius); return; }
+      if (god) { godRadius = Math.max(watching ? 95 : 60, Math.min(900, godRadius * (1 + e.deltaY * 0.0012))); if (godRadius < 90) setGod(false); return; }
       wantRadius = Math.max(2.5, Math.min(indoors ? 4.5 : 61, wantRadius * (1 + e.deltaY * 0.0012)));
       if (!indoors && wantRadius >= 60.5 && e.deltaY > 0) setGod(true);
     }, { passive: false });
@@ -305,7 +321,7 @@
       pipe.sharpenEnabled = strong; if (strong) pipe.sharpen.edgeAmount = 0.2;
     } catch (e) { console.warn('No post effects', e); }
     if (strong) {
-      try { const ao = new BABYLON.SSAO2RenderingPipeline('ao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera, eyes], true); ao.radius = 1.6; ao.totalStrength = 1.1; ao.samples = 16; ao.maxZ = 120; }
+      try { const ao = new BABYLON.SSAO2RenderingPipeline('ao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera, eyes], true); ao.radius = 1.6; ao.totalStrength = 1.1; ao.samples = 16; ao.maxZ = 120; if (scene.geometryBufferRenderer) scene.geometryBufferRenderer.renderTransparentMeshes = false; }   // see-through name tags must not cast a grey box
       catch (e) { console.warn('No ambient occlusion', e); }
     }
 
@@ -314,6 +330,8 @@
     let jump = false;
     addEventListener('keydown', e => {
       if (e.target && e.target.tagName === 'INPUT') return;   // typing in a box, not playing
+      if (god && e.code === 'Escape' && thoughts.focus) { thoughts.focus = null; return; }
+      if (watching) { if (e.code === 'KeyR') resetView(); return; }   // no walking, talking, tablets or phone from up here
       if (typeof guide !== 'undefined' && guide.key(e.code)) { e.preventDefault(); return; }
       keys[e.code] = true;
       if (e.code === 'Space') { jump = true; e.preventDefault(); }
@@ -326,7 +344,7 @@
       if (e.code === 'KeyP' && playing) togglePhone();
       if (e.code === 'Escape' && tabOpen) closeTab();
       if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = nearestTablet(2.6); if (k) showTab(k); } }
-      if ((e.code === 'KeyG' || e.code === 'Tab') && playing) { guide.toggle(); e.preventDefault(); }
+      if (e.code === 'Tab' && playing) { guide.toggle(); e.preventDefault(); }
       if (e.code.startsWith('Arrow')) e.preventDefault();
     });
     addEventListener('keyup', e => { keys[e.code] = false; });
@@ -381,7 +399,7 @@
       return Math.max(g, 0);
     };
     function resetView() {   // back to the normal camera: behind you at the usual distance (or the full island in god view)
-      if (god) { godRadius = 520; camera.beta = 0.9; camera.alpha = Math.PI / 2; godT = 0; return; }
+      if (god) { thoughts.focus = null; godRadius = watching ? 230 : 520; camera.beta = 0.9; camera.alpha = Math.PI / 2; godT = 0; return; }
       if (eyeView) setEyeView(false);
       wantRadius = indoors ? 3.6 : 9; camera.radius = wantRadius; camera.beta = indoors ? 1.2 : 1.15; lastDrag = -99;
     }
@@ -452,11 +470,12 @@
       }
     }
 
-    const visitor = { id: 'W-' + Math.floor(1000 + Math.random() * 9000), name: 'Visitor' };
+    const visitor = { id: 'W-' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36).padStart(2, '0')).join(''), name: 'Visitor' };
     const talkTo = new T.Talk(visitor);
     talkTo.onClose = () => canvas.focus();
     const map = new T.Map(built, town);
-    map.onPick = (x, z) => {   // go to the nearest street to where you clicked
+    map.onPick = (x, z) => {
+      if (watching) return;   // go to the nearest street to where you clicked
       let best = null, bd = Infinity;
       for (const r of Object.values(built.roads)) for (const p of r.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
       if (best) moveTo(V(best.x, 0, best.z), heading, false);
@@ -465,9 +484,93 @@
     map.update(built.spawn, Math.atan2(built.spawnDir.x, built.spawnDir.z));   // draw it once straight away
     let playing = false;
     $('go').disabled = false; status('Explore from the town gate');
-    if (T.auth && T.auth.enabled) { $('signinBox').style.display = 'block'; T.auth.render($('signinSlot')); }
+    try { const saved = localStorage.getItem('town.look'); const el = saved && document.querySelector(`input[name=look][value=${saved}]`); if (el) el.checked = true; } catch (e) {}
+    const mayEnter = () => !(T.auth && T.auth.enabled) || T.auth.valid();   // walking in needs a signed-in Google account (where sign-in is set up)
+    function startPanel() {
+      const full = room && !room.open, ok = mayEnter() && !full;
+      $('fullBox').style.display = $('queueBtn').style.display = full ? 'block' : 'none';
+      if (full) $('fullBox').textContent = `The town is full right now: all ${room.places} visitors are inside. Watch from above while you wait in line; we'll call you when it's your turn.`;
+      $('go').style.display = ok ? '' : 'none'; $('watch').style.display = full ? 'none' : '';
+      for (const id of ['nameBox', 'lookBox']) $(id).style.display = ok ? '' : 'none';
+      $('signinBox').style.display = ok || full ? 'none' : 'block';   // no sign-in while there is no room
+      if (!ok && !full) T.auth.render($('signinSlot'));
+    }
+    // the town holds only so many visitors, each for a limited time (the brain decides; see brain/door.py)
+    let room = null, waiting = false, timeUp = 0, until = 0, checkAt = 0, doorBusy = false;
+    async function lookAtDoor() {
+      if (doorBusy || (playing && !watching)) return;
+      doorBusy = true; const d = await talkTo.door(waiting); doorBusy = false;
+      if (playing && !watching) return;
+      const was = room && room.open; room = d;
+      if (watching) showWatch(!was && d && d.open);
+      else if (!d || was !== d.open || !room.shown) { if (room) room.shown = true; startPanel(); }
+    }
+    setInterval(lookAtDoor, 5000);
+    function showWatch(justOpened) {
+      const full = room && !room.open, yourTurn = waiting && room && room.open;
+      $('turn').textContent = yourTurn ? "It's your turn! Your place is kept for 2 minutes." : full && waiting && room.position ? `You are number ${room.position} in line. We'll call you here.`
+        : (Date.now() - timeUp < 30000 ? 'Your time in town is up, so others get a turn. Nandri, marubadiyum vaanga! ' : '') + (full ? `The town is full (${room.places} visitors inside).` : '');
+      $('turn').className = yourTurn ? 'yours' : '';
+      $('enter').style.display = !full && mayEnter() ? '' : 'none'; $('join').style.display = full && !waiting ? '' : 'none';
+      const ask = !full && !mayEnter(); $('watchSignin').style.display = ask ? '' : 'none';
+      if (ask && !$('watchSignin').childElementCount) T.auth.render($('watchSignin'));
+      if (yourTurn && justOpened) try { document.title = 'Your turn! · Vetri World'; } catch (e) {}
+    }
+    function joinLine() { waiting = true; if (!watching) watch(); lookAtDoor(); }
+    async function checkIn() {   // every 30 seconds while inside: keeps your place, and says how long you have left
+      const d = await talkTo.enter();
+      if (d && playing && !watching) { if (d.ok) until = Date.now() + d.seconds_left * 1000; else sendUp(); }
+    }
+    function tickVisit() {
+      if (!playing || watching || !until) { $('timeLeft').style.display = 'none'; return; }
+      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      $('timeLeft').style.display = 'block'; $('timeLeft').className = s <= 120 ? 'panel soon' : 'panel';
+      $('timeLeft').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left in town`;
+      if (s === 0) return sendUp();
+      if (Date.now() - checkAt > 30000) { checkAt = Date.now(); checkIn(); }
+    }
+    setInterval(tickVisit, 500);
+    function sendUp() {   // the visit is over: close everything and go back to watching from above
+      until = 0; talkTo.leave();
+      if (talkTo.isOpen) talkTo.close(); if (phoneOpen) togglePhone(false); if (tabOpen) closeTab(); guide.tour = null; guide.close();
+      if (riding) toggleRide(); if (eyeView) setEyeView(false);
+      if (indoors) { indoors = false; camera.upperRadiusLimit = 60; camera.upperBetaLimit = 1.5; }
+      moveTo(built.spawn.clone(), Math.atan2(built.spawnDir.x, built.spawnDir.z), false);
+      for (const k in keys) keys[k] = false;
+      $('keys').style.display = $('mapkeys').style.display = 'none'; $('timeLeft').style.display = 'none';
+      timeUp = Date.now(); setTimeout(() => { room = null; watch(); }, 700);
+    }
+    addEventListener('pagehide', () => { if (playing && !watching && until) talkTo.leave(); });
+    startPanel(); lookAtDoor();
+    function watch() {
+      watching = playing = true; document.body.classList.add('watching'); $('start').style.display = 'none'; $('watchBar').style.display = 'block'; $('minimap').style.display = 'block';
+      showWatch(false);
+      you.holder.setEnabled(false); setGod(true); resetView(); canvas.focus();
+    }
+    function stopWatching() {   // back to the start panel, to choose who you are and walk in
+      watching = playing = false; document.body.classList.remove('watching'); setGod(false); you.holder.setEnabled(true); wantRadius = 9; $('watchBar').style.display = 'none'; $('minimap').style.display = 'none';
+      $('start').style.display = ''; startPanel();
+    }
+    $('watch').disabled = false; $('watch').onclick = watch; $('queueBtn').onclick = $('join').onclick = joinLine; $('enter').onclick = stopWatching;
+    window.addEventListener('town-signed-in', () => { if (watching) stopWatching(); else if (!playing) startPanel(); });
+    // the news from below: what the townspeople and their agents are doing right now
+    const news = [];
+    function drawNews(events) {
+      for (const e of events) if (e.kind !== 'talk') news.push(e.text);
+      news.splice(0, news.length - 5);
+      if (!watching) return;
+      $('news').textContent = '';
+      for (const t of news) { const li = document.createElement('li'); li.textContent = t; $('news').appendChild(li); }
+      if (!news.length) $('news').textContent = 'Waiting for news from the shop…';
+    }
     window.addEventListener('town-signed-in', e => { const n = e.detail && e.detail.name; if (n && !$('visitorName').value.trim()) $('visitorName').value = n.slice(0, 24); if (n && playing && visitor.name === 'Visitor') visitor.name = n.slice(0, 24); });
-    $('go').onclick = () => { visitor.name = ($('visitorName').value.trim() || 'Visitor').slice(0, 24); $('start').style.display = 'none'; playing = true; canvas.focus(); $('minimap').style.display = 'block'; $('mapkeys').style.display = 'block'; $('keys').style.display = 'flex';
+    $('go').onclick = async () => {
+      if (!mayEnter()) return startPanel();
+      $('go').disabled = true; const d = await talkTo.enter(); $('go').disabled = false;   // no answer means the brain is off: you can still walk around, but nobody can talk
+      if (d && !d.ok) { room = { ...d, shown: true }; return startPanel(); }
+      until = d ? Date.now() + d.seconds_left * 1000 : 0; checkAt = Date.now(); waiting = false; document.title = 'Vetri World';
+      let look = 'man'; try { look = document.querySelector('input[name=look]:checked').value; localStorage.setItem('town.look', look); } catch (e) {} restyle(look);
+      visitor.name = ($('visitorName').value.trim() || 'Visitor').slice(0, 24); $('start').style.display = 'none'; playing = true; canvas.focus(); $('minimap').style.display = 'block'; $('mapkeys').style.display = 'block'; $('keys').style.display = 'flex';
       $('menuhint').onclick = () => guide.toggle(); guide.open(); };
     $('resetView').onclick = () => { resetView(); canvas.focus(); };
     // Vetri, the AI agent, as a guide drone: press Tab or tap it
@@ -562,7 +665,7 @@
       return best;
     };
     scene.onPointerObservable.add(pi => {
-      if (pi.type !== BABYLON.PointerEventTypes.POINTERTAP || !playing) return;
+      if (pi.type !== BABYLON.PointerEventTypes.POINTERTAP || !playing || watching) return;
       const m = pi.pickInfo && pi.pickInfo.pickedMesh, key = m && m.metadata && m.metadata.tablet;
       if (key && inside.tablets[key] && BABYLON.Vector3.Distance(you.holder.position, inside.tablets[key].at) < 7) showTab(key);
     });
@@ -664,12 +767,12 @@
       if (data) {
         if (!inside.live) { inside.live = true; inside.feed = []; }
         for (const e of data.events || []) { feedAfter = Math.max(feedAfter, e.id); inside.feed.push({ text: e.text, color: KIND[e.kind] || '#d0d0d0' }); if (!firstFeed) speakFrom(e); }
-        firstFeed = false;
+        thoughts.hear(data); firstFeed = false; drawNews(data.events || []);
         inside.drawScreen();
         lastViews = data.views || null; inside.setViews(lastViews); if (tabOpen && !tabFrame) showTab(tabOpen);
         checkScreens();
         $('brainState').textContent = 'Brain: ' + (data.vetri_brain || '?');
-      } else if (inside.live) { inside.live = false; lastViews = null; inside.setViews(null); }
+      } else if (inside.live) { inside.live = false; lastViews = null; inside.setViews(null); thoughts.hear(null); }
       feedBusy = false;
     }
     let fpsAt = 0;
@@ -725,8 +828,9 @@
 
       // the camera follows: move its target in place (assigning a new target would leave the camera behind)
       if (god) {   // over the island: the camera glides to the island's centre and stays high
-        camera.target.copyFrom(BABYLON.Vector3.Lerp(camera.target, islandCentre.add(V(0, 20, 0)), Math.min(1, dt * 1.5)));
-        camera.radius += (godRadius - camera.radius) * Math.min(1, dt * 2.5);
+        const who = thoughts.focus;   // the person you clicked, or the whole island
+        camera.target.copyFrom(BABYLON.Vector3.Lerp(camera.target, who ? who.at().add(V(0, 1, 0)) : islandCentre.add(V(0, 20, 0)), Math.min(1, dt * (who ? 3 : 1.5))));
+        camera.radius += ((who ? focusRadius : godRadius) - camera.radius) * Math.min(1, dt * 2.5);
         scene.fogDensity = 0.3 / Math.max(400, camera.radius);   // light haze: the far edges fade, the village stays clear at any zoom
         godT += dt;
         if (!dragging && time - lastDrag > 4) camera.alpha += (Math.PI / 2 + Math.sin(godT * 0.08) * 0.55 - camera.alpha) * Math.min(1, dt * 0.4);   // a slow sway from left to right, the hills always behind
@@ -765,7 +869,7 @@
 
 
       inside.update(dt, you.holder.position, you.holder);
-      drawBubbles();
+      drawBubbles(); thoughts.update();
       if (!feedBusy && time - feedAt > 2) { feedAt = time; pollFeed(); }
       if (phoneOpen && !phoneBusy && time - phoneAt > 2) { phoneAt = time; refreshPhone(); }
       const tourLine = guide.update(dt, you.holder.position, heading, indoors);
