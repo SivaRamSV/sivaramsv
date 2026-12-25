@@ -51,14 +51,14 @@
   #help { display: none !important; }
   #help-old { left: 16px; bottom: 16px; background: rgb(43 33 24 / .72); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 60vw; }
   #chat { right: 18px; top: 60px; bottom: 260px; width: min(420px, 92vw); z-index: 30; background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 12px; box-sizing: border-box; flex-direction: column; }
-  #chat { display: none; } #chat[style*="block"] { display: flex !important; }
+  #chat { display: none; margin-bottom: var(--kb, 0px); } #chatRow button { flex: none; } #chat[style*="block"] { display: flex !important; }
   #chatTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 17px; }
   #chatTop button, #chatRow button { background: #ffc93c; border: 2px solid #2b2118; border-radius: 10px; padding: 6px 12px; font: 700 14px Poppins, sans-serif; cursor: pointer; min-height: 40px; }
   #chatHint { font-size: 12px; color: #6b5d4d; margin: 4px 0 8px; }
   #chatLog { overflow-y: auto; flex: 1 1 0; min-height: 60px; font-size: 15px; }
   #chatLog p { margin: 0 0 8px; } #chatLog .you b { color: #1d4f91; } #chatLog p b { color: #b3261e; } #chatLog .note { color: #8a7a66; font-size: 13px; }
   #chatBill { background: #fff3cc; border: 2px solid #2b2118; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font: 13px/1.4 Poppins, sans-serif; white-space: pre-wrap; }
-  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1; min-width: 0; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
+  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1 1 0; min-width: 0; width: 0; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
   /* the tablet views, in the Vetri app's own look: cream page, teal bar, ink text, yellow accents */
   #tabView { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); height: min(580px, 86vh); z-index: 40; display: none;
     background: #fff4e0; color: #2b2118; border: 14px solid #161616; border-radius: 26px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); padding: 0 22px 18px; overflow-y: auto; font-size: 15px; }
@@ -93,15 +93,15 @@
   .bubble b { display: block; font-size: 11px; color: #b3261e; }
   .bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-top-color: #2b2118; border-bottom: 0; }
   .bubble.vetri { background: #e7f4f2; border-color: #1f6f78; } .bubble.vetri b { color: #1f6f78; }
-  #phone { right: 22px; bottom: 22px; width: 300px; height: 560px; max-height: 84vh; z-index: 40; display: none; background: #111; border-radius: 34px; padding: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); }
+  #phone { right: 22px; bottom: 22px; width: 300px; height: 560px; max-height: min(84vh, calc(100vh - 44px - var(--kb, 0px))); margin-bottom: var(--kb, 0px); box-sizing: border-box; z-index: 55; display: none; background: #111; border-radius: 34px; padding: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); }
   #phoneIn { background: #ece5dd; border-radius: 24px; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
   #phoneTop { background: #075e54; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
   #phoneTop small { display: block; font-size: 11px; opacity: .8; } #phoneTop button { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; }
   #phoneLog { flex: 1; overflow-y: auto; padding: 10px; font-size: 14px; }
   #phoneLog p { margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; max-width: 82%; white-space: pre-wrap; box-shadow: 0 1px 1px rgb(0 0 0 / .15); }
   #phoneLog .you { background: #dcf8c6; margin-left: auto; } #phoneLog .shop { background: #fff; } #phoneLog .note { background: none; box-shadow: none; color: #6b6b6b; font-size: 12px; text-align: center; max-width: 100%; }
-  #phoneRow { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; } #phoneRow input { flex: 1; min-height: 40px; border: 0; border-radius: 20px; padding: 0 12px; font: 15px Poppins, sans-serif; }
-  #phoneRow button { background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
+  #phoneRow { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; } #phoneRow input { flex: 1 1 0; min-width: 0; width: 0; min-height: 44px; border: 0; border-radius: 20px; padding: 0 12px; font: 16px Poppins, sans-serif; }
+  #phoneRow button { flex: none; min-height: 44px; background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #brainState { font-size: 11px; color: #8a7a66; margin-top: 6px; }
   #say { left: 50%; bottom: 90px; transform: translateX(-50%); background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 10px 16px; max-width: 520px; display: none; }
   #start { inset: 0; display: grid; place-items: center; background: rgb(20 30 40 / .35); }
@@ -218,7 +218,7 @@
   <div id="nameBox"><label for="visitorName" style="display:block;font-weight:700;margin-bottom:4px">Your name</label>
   <input id="visitorName" maxlength="24" placeholder="So people can greet you" style="width:100%;min-height:44px;font:16px Poppins,sans-serif;border:2px solid #2b2118;border-radius:10px;padding:6px 10px;margin-bottom:12px;box-sizing:border-box"></div>
   <div id="lookBox" role="radiogroup" aria-label="You are" ><label class="who"><input type="radio" name="look" value="man" checked> Man</label><label class="who"><input type="radio" name="look" value="woman"> Woman</label></div>
-  <div id="signinBox" style="display:none;margin:0 0 12px"><div style="font-size:14px;margin-bottom:8px;text-align:center">Sign in with Google to walk into the town and talk to its people:</div><div class="signin-slot" id="signinSlot" style="display:flex;justify-content:center;min-height:44px"></div></div>
+  <div id="signinBox" style="display:none;margin:0 0 12px"><div style="font-size:14px;margin-bottom:8px;text-align:center">Sign in with Google to walk into the town and talk to its people:</div><div class="signin-slot" id="signinSlot" style="display:flex;justify-content:center;min-height:44px"></div><div style="font-size:12px;margin-top:6px;text-align:center;color:#6b5d4d">The owner of this site can see your name, email, when you came and how long you stayed.</div></div>
   <p id="fullBox" role="status" style="display:none;font-weight:600"></p>
   <button id="queueBtn" type="button" style="display:none">Wait in line and watch from above</button>
   <button id="go" disabled>Loading the town…</button>
@@ -229,21 +229,21 @@
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.56.2/babylonjs.loaders.min.js" integrity="sha384-u+jmBF3Ig/827G8UT4kF+dDbuY0uXakBSGip6BUjiZ7IHqxA44vGxcpx76wGLI3f" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8.56.2/babylonjs.materials.min.js" integrity="sha384-rD90w1yCBa4kbBbtmWbsHQo6S9Fpmzt+m0jkgW4yLAjpJqKYcrYpuaU37RUr8Izd" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/umd/HavokPhysics_umd.js" integrity="sha384-URPaRJYB3EqNRY2UQ8885EEn+EyR0u1XN3INF3VuTgsyAMyWywz8baP41udSMyHc" crossorigin="anonymous"></script>
-<script src="js/errors.js?v=20261225195149"></script>
-<script src="js/config.js?v=20261225195149"></script>
-<script src="js/auth.js?v=20261225195149"></script>
-<script src="js/kit.js?v=20261225195149"></script>
-<script src="js/touch.js?v=20261225195149"></script>
-<script src="js/terrain.js?v=20261225195149"></script>
-<script src="js/town.js?v=20261225195149"></script>
-<script src="js/people.js?v=20261225195149"></script>
-<script src="js/traffic.js?v=20261225195149"></script>
-<script src="js/interior.js?v=20261225195149"></script>
-<script src="js/talk.js?v=20261225195149"></script>
-<script src="js/guide.js?v=20261225195149"></script>
-<script src="js/map.js?v=20261225195149"></script>
-<script src="js/thoughts.js?v=20261225195149"></script>
-<script src="js/main.js?v=20261225195149"></script>
-<script src="js/start.js?v=20261225195149"></script>
+<script src="js/errors.js?v=20261225200422"></script>
+<script src="js/config.js?v=20261225200422"></script>
+<script src="js/auth.js?v=20261225200422"></script>
+<script src="js/kit.js?v=20261225200422"></script>
+<script src="js/touch.js?v=20261225200422"></script>
+<script src="js/terrain.js?v=20261225200422"></script>
+<script src="js/town.js?v=20261225200422"></script>
+<script src="js/people.js?v=20261225200422"></script>
+<script src="js/traffic.js?v=20261225200422"></script>
+<script src="js/interior.js?v=20261225200422"></script>
+<script src="js/talk.js?v=20261225200422"></script>
+<script src="js/guide.js?v=20261225200422"></script>
+<script src="js/map.js?v=20261225200422"></script>
+<script src="js/thoughts.js?v=20261225200422"></script>
+<script src="js/main.js?v=20261225200422"></script>
+<script src="js/start.js?v=20261225200422"></script>
 </body>
 </html>

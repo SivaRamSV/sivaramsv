@@ -1,6 +1,7 @@
 // Google sign-in (only when config.js sets TOWN_GOOGLE_CLIENT_ID). Exploring is free; talking to the people needs a
 // signed-in Google account, so each person gets their own fair share and the brain can't be used anonymously.
-// The token goes to our brain with each message; the brain checks it with Google. Nothing is stored on any server.
+// The token goes to our brain with each message; the brain checks it with Google. The brain keeps a private
+// list for the site's owner: name, email, when they came and for how long (brain/visits.py). The start screen says so.
 (function (T) {
   const CID = window.TOWN_GOOGLE_CLIENT_ID || '';
   const A = T.auth = { enabled: !!CID, token: '', name: '', email: '', exp: 0, ready: false, pending: [] };

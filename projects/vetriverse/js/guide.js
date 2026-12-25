@@ -141,19 +141,22 @@
         { at: 'godown', lorry: true, say: "When something runs low, I notice before the shelf is empty. The wholesaler's lorry brings more, Selvam carries the cartons in, the camera over the shutter counts them, and I update the stock." },
       ];
       if (i >= steps.length) {
-        a.tablet(null); a.goSpot('counter'); a.film('counter');
+        a.tablet(null); a.goSpot('counter'); a.film('counter'); this.shotAt = 'counter';
         this.list('That is how a shop runs with an AI agent. Do you want to try it yourself?', [
           ['Talk to Annachi and order', () => { this.close(); a.counter(); }],
           ['Send a WhatsApp order', () => { this.close(); a.phone(); }],
+          ['Back', () => this.showOrder(steps.length - 1)],
           ['Watch it again', () => this.showOrder(0)],
           ['I will explore on my own', () => this.close()],
         ]);
         $('guide').classList.add('show'); return;
       }
       const s = steps[i], go = () => { a.tablet(null); this.showOrder(i + 1); };
-      if (i === 0 || steps[i - 1].at !== s.at) { a.goSpot(s.at); a.film(s.at); }
+      if (i === 0 || this.shotAt !== s.at) { a.goSpot(s.at); a.film(s.at); }
+      this.shotAt = s.at;
       if (s.lorry) a.lorry();
-      this.list(s.say, [['Next', go], ['Skip the tour', () => { a.tablet(null); this.close(); }]]);
+      const back = () => { a.tablet(null); this.showOrder(i - 1); };
+      this.list(s.say, [['Next', go], ...(i ? [['Back', back]] : []), ['Skip the tour', () => { a.tablet(null); this.close(); }]]);
       $('guide').classList.add('show');
       const show = $('guideShow');
       for (const [who, text] of s.chat || []) { const p = document.createElement('p'); p.className = who; p.textContent = text; show.appendChild(p); }

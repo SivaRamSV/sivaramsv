@@ -797,7 +797,7 @@
     async function refreshPhone() { phoneBusy = true; drawPhone(await talkTo.phoneThread()); phoneBusy = false; }
     function togglePhone(on = !phoneOpen) {
       phoneOpen = on; $('phone').style.display = on ? 'block' : 'none';
-      if (on) { phoneSeen = -1; refreshPhone(); setTimeout(() => $('phoneInput').focus(), 0); } else { $('phoneInput').blur(); canvas.focus(); }
+      if (on) { phoneSeen = -1; refreshPhone(); if (!T.isTouch) setTimeout(() => $('phoneInput').focus(), 0); } else { $('phoneInput').blur(); canvas.focus(); }
     }
     async function sendPhone() {
       const text = $('phoneInput').value.trim(); if (!text || phoneBusy) return;

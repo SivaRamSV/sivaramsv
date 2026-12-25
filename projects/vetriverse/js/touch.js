@@ -4,6 +4,11 @@
   const $ = id => document.getElementById(id);
   T.isTouch = matchMedia('(pointer: coarse)').matches || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || /[?&]touch=1/.test(location.search);   // an iPad says it is a Mac; ?touch=1 is for trying it on a computer
   if (T.isTouch) document.body.classList.add('touch');
+  // an iPad's keyboard covers the page instead of making it smaller: lift the chat and the phone above it
+  if (T.isTouch && window.visualViewport) {
+    const vv = visualViewport, lift = () => document.documentElement.style.setProperty('--kb', (vv.scale > 1.05 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))) + 'px');
+    vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift);
+  }
   // the line at the top, without the keys a touch screen doesn't have
   T.hint = text => !T.isTouch ? text : text.replace(/ · (click it or )?press [A-Z] .*$/, '').replace(/ · ↑ to go.*$/, '');
 
