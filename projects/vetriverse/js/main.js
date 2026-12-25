@@ -784,12 +784,14 @@
     let phoneOpen = false, phoneBusy = false, phoneAt = 0, phoneSeen = -1;
     function drawPhone(data, note) {
       const log = $('phoneLog');
-      const msgs = (data && data.messages) || [];
-      if (!note && msgs.length === phoneSeen) return;
-      phoneSeen = msgs.length; log.textContent = '';
+      const msgs = (data && data.messages) || [], busy = (data && data.busy) || '';   // what the shop is really doing for you right now
+      const seen = msgs.length + busy;
+      if (!note && seen === phoneSeen) return;
+      phoneSeen = seen; log.textContent = '';
       const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; log.appendChild(p); };
       add('note', 'Message Annachi Kadai like a real customer: "Anna 2 kg ponni rice, 1 kg sugar anuppunga". Vetri reads it, bills it, and Raja packs it. Watch the tablets in the shop.');
       for (const m of msgs) add(m.from === 'you' ? 'you' : 'shop', m.text);
+      if (busy === 'typing') add('shop typing', 'typing…'); else if (busy === 'packing') add('note', 'Raja is packing your order');
       if (!data) add('note', window.TOWN_BRAIN ? 'No signal right now. Please try again in a few seconds.' : 'No signal: the town brain is not running. Start brain/start-brain.command.');
       if (note) add('note', note);
       log.scrollTop = 1e6;
