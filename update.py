@@ -20,6 +20,8 @@ MAX_ARTICLES = 6
 
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015",
       "m": "http://search.yahoo.com/mrss/"}
+YT_LOGO = ('<svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect width="22" height="16" rx="4" fill="#ff0000"/>'
+           '<path d="M9 4.5v7l6-3.5z" fill="#fff"/></svg>')
 ARROW = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'
          '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>')
 
@@ -51,8 +53,10 @@ def videos():
         if "/shorts/" in link:
             continue
         text = e.findtext("m:group/m:description", "", NS)
+        vid = e.findtext("yt:videoId", "", NS)
         when = datetime.fromisoformat(e.findtext("a:published", "", NS))
         out.append({"title": e.findtext("a:title", "", NS), "link": link, "date": when,
+                    "pic": f"https://i.ytimg.com/vi/{urllib.parse.quote(vid)}/mqdefault.jpg",
                     "text": short(text.strip().split("\n\n")[0])})
     return out[:MAX_VIDEOS]
 
@@ -78,11 +82,27 @@ def articles():
 def video_html(items):
     # the same small text cards as the Writing section, newest first
     return "\n".join(f'''                    <a href="{safe_link(v['link'])}" target="_blank" rel="noopener noreferrer" class="blog-card">
+                        <img class="video-pic" src="{safe_link(v['pic'])}" width="320" height="180" loading="lazy" alt="">
                         <span class="blog-date">{v['date'].strftime('%b %Y')}</span>
                         <h3>{esc(v['title'])}</h3>
                         <p>{esc(v['text'])}</p>
                         <span class="blog-read-more"><span>Watch on YouTube</span>{ARROW}</span>
                     </a>''' for v in items)
+
+
+def channel():
+    page = get(f"https://www.youtube.com/channel/{YOUTUBE_CHANNEL}").decode("utf-8", "replace")
+    m = re.search(r'<meta property="og:title" content="([^"]*)"', page)
+    if not m or not m.group(1).strip():
+        raise ValueError("channel name not found")
+    return [{"name": html.unescape(m.group(1)).strip()}]   # the channel's name as it is on YouTube
+
+
+def channel_html(items):
+    return f'''                <a href="https://www.youtube.com/@imsivaramsv" target="_blank" rel="noopener noreferrer" class="yt-channel">
+                    <span class="section-title">{esc(items[0]['name'])}</span>
+                    <span class="yt-sub">{YT_LOGO} YouTube</span>
+                </a>'''
 
 
 def article_html(items):
@@ -105,7 +125,8 @@ def fill(page, name, body):
 def main():
     page = open("index.html", encoding="utf-8").read()
     failed = 0
-    for name, load, draw in (("videos", videos, video_html), ("articles", articles, article_html)):
+    for name, load, draw in (("channel", channel, channel_html), ("videos", videos, video_html),
+                             ("articles", articles, article_html)):
         try:
             items = load()
         except Exception as err:
@@ -116,8 +137,8 @@ def main():
             page = fill(page, name, draw(items))
         print(f"{name}: {len(items)} found")
     open("index.html", "w", encoding="utf-8").write(page)
-    if failed == 2:
-        sys.exit("Neither feed could be read")
+    if failed == 3:
+        sys.exit("Nothing could be read")
 
 
 if __name__ == "__main__":

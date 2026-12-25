@@ -164,10 +164,12 @@ nav.scrolled {
 
 .logo-mark {
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0 9px;
-    height: 28px;
+    width: 36px;
+    height: 36px;
+    line-height: 1.05;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 8px;
@@ -1209,5 +1211,10 @@ footer {
 .video-grid .video-body { padding: 1.25rem; }
 .video-grid .video-body h3 { font-size: 1.05rem; }
 
-/* title-only cards */
-#services .service-card h3 { margin-bottom: 0; }
+/* videos: the channel as it is on YouTube, and a small thumbnail on each card */
+.yt-channel { display: block; width: fit-content; margin-bottom: 1.5rem; color: inherit; text-decoration: none; }
+.yt-channel .section-title { display: block; margin-bottom: 0.25rem; }
+.yt-sub { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text-secondary); font-size: 0.95rem; }
+.yt-channel:hover .section-title { text-decoration: underline; text-underline-offset: 4px; }
+.blog-card .video-pic { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin-bottom: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
