@@ -1,10 +1,8 @@
 # Hi, I'm Sivaram SV
 
-Software engineer with 7+ years of experience, building platforms, infrastructure and AI agents.
+I'm a computer science engineer. I started out building infrastructure automation frameworks and data pipelines, then moved into platform engineering. Today, most of my work is with generative AI, including agents I build and ship myself.
 
-I started out building infrastructure automation frameworks and data pipelines, then moved on to internal platforms. Today, most of my work is with generative AI.
-
-Outside work, I experiment with AI agents and explain AI in simple Tamil on YouTube, with working demos.
+Outside work, I experiment with AI agents, share what I learn on YouTube, and write about engineering and AI on Substack.
 
 🌐 **[sivaramsv.com](https://sivaramsv.com)**
 
