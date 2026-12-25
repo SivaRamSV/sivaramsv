@@ -76,8 +76,11 @@
       $('chatInput').value = ''; this.line('You', text, 'you');
       this.busy = true; $('chatSend').disabled = true;
       const P = T.Talk.PEOPLE[this.who];
-      const thinking = document.createElement('p'); thinking.className = 'note'; thinking.textContent = P.name + ' is thinking…';
-      $('chatLog').appendChild(thinking);
+      const thinking = document.createElement('p'); thinking.className = 'note typing'; thinking.textContent = P.name + ' is thinking…';
+      $('chatLog').appendChild(thinking); $('chatLog').scrollTop = 1e6;
+      const slow1 = setTimeout(() => { if (thinking.isConnected) { thinking.textContent = P.name + ' is still checking…'; $('chatLog').scrollTop = 1e6; } }, 8000);
+      const slow2 = setTimeout(() => { if (thinking.isConnected) { thinking.textContent = P.name + ' is taking a little longer…'; $('chatLog').scrollTop = 1e6; } }, 20000);
+      const doneThinking = () => { clearTimeout(slow1); clearTimeout(slow2); thinking.remove(); };
       try {
         const r = await fetch(BRAIN + P.path, {
           method: 'POST', headers: headers(),
@@ -85,7 +88,7 @@
         });
         if (r.status === 401 || r.status === 403) {   // not signed in, or a private test: say so, and offer Google sign-in
           const info = await r.json().catch(() => ({}));
-          thinking.remove();
+          doneThinking();
           this.line(P.name, info.reply || 'Please sign in to talk.', 'note');
           if (r.status === 401 && T.auth && T.auth.enabled) {
             const slot = document.createElement('div'); slot.className = 'signin-slot'; slot.style.margin = '6px 0 10px';
@@ -98,7 +101,7 @@
         }
         if (!r.ok) throw new Error('brain said ' + r.status);
         const data = await r.json();
-        thinking.remove();
+        doneThinking();
         for (const d of data.did || []) this.line('·', d, 'note');
         if (data.bill && data.bill.lines && data.bill.lines.length) this.lastBill = data.bill;
         if ((data.did || []).some(d => /Sent the bill/.test(d))) { window.dispatchEvent(new CustomEvent('vetri-bill', { detail: this.lastBill || null })); this.lastBill = null; }
@@ -107,7 +110,7 @@
         if (data.bill) this.bill(data.bill);
         $('brainState').textContent = 'Brain: ' + (data.brain || '?');
       } catch (e) {
-        thinking.remove();
+        doneThinking();
         this.line(P.name,
           window.TOWN_BRAIN ? "(I can't think right now. The town's brain isn't answering; please try again in a moment.)"
             : "(I can't think right now: the town's brain isn't running on this computer. Double-click brain/start-brain.command in the our-town folder, then try again.)", 'note');
